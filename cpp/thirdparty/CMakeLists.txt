@@ -24,6 +24,16 @@ endif()
 # ## SPDLOG
 set(SPDLOG_INSTALL ON)
 
+message(STATUS "Downloading EnTT library")
+
+include(FetchContent)
+FetchContent_Declare(
+    entt
+    GIT_REPOSITORY https://github.com/skypjack/entt.git
+    GIT_TAG v4.0.0
+)
+FetchContent_MakeAvailable(entt)
+
 if(MEMILIO_USE_BUNDLED_SPDLOG)
     message(STATUS "Downloading Spdlog library")
 
