@@ -56,6 +56,7 @@ enum class StatusCode
     KeyNotFound,
     InvalidType,
     FileNotFound,
+    EndOfFile,
 };
 
 /**
@@ -140,6 +141,8 @@ public:
             return "Invalid type";
         case StatusCode::FileNotFound:
             return "File not found";
+        case StatusCode::EndOfFile:
+            return "End of file";
         default:
             return "Unknown Error";
         }
@@ -162,6 +165,8 @@ public:
             return std::make_error_condition(std::errc::invalid_argument);
         case StatusCode::FileNotFound:
             return std::make_error_condition(std::errc::no_such_file_or_directory);
+        case StatusCode::EndOfFile:
+            return std::make_error_condition(std::errc::io_error);
         default:
             return std::error_condition(c, *this);
         }

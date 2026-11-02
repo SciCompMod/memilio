@@ -39,6 +39,8 @@ add_library(memilio
     io/binary_serializer.cpp
     io/cli.cpp
     io/cli.h
+    io/csv_serializer.h
+    io/csv_serializer.cpp
     io/default_serialize.h
     io/default_serialize.cpp
     io/directories.cpp
