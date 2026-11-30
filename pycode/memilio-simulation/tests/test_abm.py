@@ -125,7 +125,8 @@ class TestAbm(unittest.TestCase):
         data = pickle.dumps(model)
         pickle_test = pickle.loads(data)
 
-        self.assertEqual(len(pickle_test.locations), 2) # cemetary + new loc
+        self.assertEqual(len(pickle_test.locations), 2)  # cemetary + new loc
+
 
 if __name__ == '__main__':
     unittest.main()
