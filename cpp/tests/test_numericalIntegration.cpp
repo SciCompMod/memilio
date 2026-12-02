@@ -246,6 +246,73 @@ TYPED_TEST(TestVerifyNumericalIntegrator, adaptiveStepSizing)
     EXPECT_EQ(this->sol[0][0], t_eval); // check that the integration step matches the time step
 }
 
+TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
+{
+    // y' = -y + cos(t), y(0) = 0, has the solution y(t) = (sin(t) + cos(t) - exp(-t)) / 2
+    auto f = [](auto&& y, auto&& t, auto&& dydt) {
+        dydt[0] = -y[0] + std::cos(t);
+    };
+    const double tmax = 2.0;
+    const double sol  = (std::sin(tmax) + std::cos(tmax) - std::exp(-tmax)) / 2;
+
+    auto check_order = [&](const mio::Tableau<double>& tab, const mio::TableauFinal<double>& final_tab, int order) {
+        EXPECT_FALSE(final_tab.is_adaptive());
+        std::vector<double> errors;
+        for (int num_steps : {20, 40}) {
+            mio::OdeIntegrator<double> integrator(std::make_unique<mio::RKIntegratorCore<double>>(tab, final_tab));
+            mio::TimeSeries<double> result(0.0, Eigen::VectorXd::Zero(1));
+            double dt = tmax / num_steps;
+            integrator.advance(f, tmax, dt, result);
+            EXPECT_EQ(result.get_num_time_points(), num_steps + 1); // fixed steps
+            errors.push_back(std::abs(result.get_last_value()[0] - sol));
+        }
+        EXPECT_NEAR(std::log2(errors[0] / errors[1]), order, 0.25);
+    };
+    check_order(mio::Tableau<double>::explicit_euler(), mio::TableauFinal<double>::explicit_euler(), 1);
+    check_order(mio::Tableau<double>::midpoint(), mio::TableauFinal<double>::midpoint(), 2);
+    check_order(mio::Tableau<double>::kutta3(), mio::TableauFinal<double>::kutta3(), 3);
+    check_order(mio::Tableau<double>::classical_rk4(), mio::TableauFinal<double>::classical_rk4(), 4);
+}
+
+TEST(TestRKIntegratorCore, recordsStagesOfAcceptedSteps)
+{
+    auto f = [](auto&& y, auto&& t, auto&& dydt) {
+        dydt[0] = std::cos(10 * t) - y[0];
+    };
+    // adaptive RKF45, so that step sizes vary and some steps are rejected
+    auto core              = std::make_unique<mio::RKIntegratorCore<double>>(1e-12, 1e-10, 1e-8, 1.0);
+    auto core_no_recording = std::make_unique<mio::RKIntegratorCore<double>>(1e-12, 1e-10, 1e-8, 1.0);
+    EXPECT_FALSE(core_no_recording->is_recording_stages());
+    core->set_stage_recording(true);
+    // the cores are moved into the integrators, so their histories stay accessible
+    const auto& history              = core->get_stage_history();
+    const auto& history_no_recording = core_no_recording->get_stage_history();
+    mio::OdeIntegrator<double> integrator(std::move(core));
+    mio::OdeIntegrator<double> integrator_no_recording(std::move(core_no_recording));
+
+    mio::TimeSeries<double> result(0.0, Eigen::VectorXd::Zero(1)), result_no_recording = result;
+    double dt = 0.5, dt_no_recording = 0.5;
+    integrator.advance(f, 3.0, dt, result);
+    integrator_no_recording.advance(f, 3.0, dt_no_recording, result_no_recording);
+
+    // recording does not change the result
+    EXPECT_EQ(result.get_num_time_points(), result_no_recording.get_num_time_points());
+    EXPECT_EQ(result.get_last_value()[0], result_no_recording.get_last_value()[0]);
+    EXPECT_TRUE(history_no_recording.empty());
+
+    // each step is recorded once, and its stages reproduce the next result
+    ASSERT_EQ(history.get_num_steps() + 1, size_t(result.get_num_time_points()));
+    for (size_t i = 0; i < history.get_num_steps(); ++i) {
+        EXPECT_EQ(history.get_time(i), result.get_time(i));
+        Eigen::VectorXd y_next = result.get_value(i), k(1);
+        for (Eigen::Index s = 0; s < history.get_num_stages(); ++s) {
+            f(history.get_stage_values(i).col(s), history.get_stage_time(i, s), k);
+            y_next += history.get_step_size(i) * history.get_b()[s] * k;
+        }
+        EXPECT_NEAR(y_next[0], result.get_value(i + 1)[0], 1e-14);
+    }
+}
+
 auto DoStep()
 {
     return testing::DoAll(testing::WithArgs<2, 3>(AddAssign()), testing::WithArgs<4, 1>(AssignUnsafe()),
