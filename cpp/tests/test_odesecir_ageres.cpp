@@ -20,7 +20,7 @@
 #include "load_test_data.h"
 #include "ode_secir/model.h"
 #include "memilio/compartments/simulation.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/math/stepper_wrapper.h"
 #include <gtest/gtest.h>
 

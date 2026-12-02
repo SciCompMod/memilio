@@ -17,8 +17,8 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-#ifndef ADAPT_RK_H_
-#define ADAPT_RK_H_
+#ifndef MIO_MATH_RUNGE_KUTTA_H
+#define MIO_MATH_RUNGE_KUTTA_H
 
 #include "memilio/math/integrator.h"
 
@@ -632,4 +632,4 @@ private:
 
 } // namespace mio
 
-#endif // ADAPT_RK_H_
+#endif // MIO_MATH_RUNGE_KUTTA_H

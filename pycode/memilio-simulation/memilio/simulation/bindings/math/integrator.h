@@ -22,7 +22,7 @@
 
 #include "memilio/math/integrator.h"
 #include "memilio/math/euler.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/math/stepper_wrapper.h"
 #include <Eigen/Dense>
 #include "pybind_util.h"
