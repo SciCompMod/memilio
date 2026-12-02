@@ -74,12 +74,31 @@ void bind_Integrator_Core(pybind11::module_& m)
         .def("set_abs_tolerance", &RungeKuttaCashKarp54Integrator::set_abs_tolerance, pybind11::arg("tol"))
         .def("set_rel_tolerance", &RungeKuttaCashKarp54Integrator::set_rel_tolerance, pybind11::arg("tol"));
 
+    pymio::bind_class<mio::Tableau<double>, pymio::EnablePickling::Never>(m, "Tableau")
+        .def(pybind11::init<>())
+        .def_static("explicit_euler", &mio::Tableau<double>::explicit_euler)
+        .def_static("midpoint", &mio::Tableau<double>::midpoint)
+        .def_static("kutta3", &mio::Tableau<double>::kutta3)
+        .def_static("classical_rk4", &mio::Tableau<double>::classical_rk4);
+
+    pymio::bind_class<mio::TableauFinal<double>, pymio::EnablePickling::Never>(m, "TableauFinal")
+        .def(pybind11::init<>())
+        .def("is_adaptive", &mio::TableauFinal<double>::is_adaptive)
+        .def_static("explicit_euler", &mio::TableauFinal<double>::explicit_euler)
+        .def_static("midpoint", &mio::TableauFinal<double>::midpoint)
+        .def_static("kutta3", &mio::TableauFinal<double>::kutta3)
+        .def_static("classical_rk4", &mio::TableauFinal<double>::classical_rk4);
+
     pymio::bind_class<mio::RKIntegratorCore<double>, pymio::EnablePickling::Never, mio::OdeIntegratorCore<double>,
                       pybind11::smart_holder>(m, "RKIntegratorCore")
         .def(pybind11::init<>())
         .def(pybind11::init<double, double, double, double>(), pybind11::arg("abs_tol") = 1e-10,
              pybind11::arg("rel_tol") = 1e-5, pybind11::arg("dt_min") = std::numeric_limits<double>::min(),
              pybind11::arg("dt_max") = std::numeric_limits<double>::max())
+        .def(pybind11::init<const mio::Tableau<double>&, const mio::TableauFinal<double>&>(), pybind11::arg("tab"),
+             pybind11::arg("final_tab"))
+        .def("set_tableaus", &mio::RKIntegratorCore<double>::set_tableaus, pybind11::arg("tab"),
+             pybind11::arg("final_tab"))
         .def("set_abs_tolerance", &mio::RKIntegratorCore<double>::set_abs_tolerance, pybind11::arg("tol"))
         .def("set_rel_tolerance", &mio::RKIntegratorCore<double>::set_rel_tolerance, pybind11::arg("tol"));
 }

@@ -82,6 +82,30 @@ class Test_Integrators(unittest.TestCase):
         self.assertFalse((result1.get_last_value() ==
                          result2.get_last_value()).all())
 
+    def test_fixed_step_runge_kutta(self):
+        """ """
+
+        self.assertTrue(mio.TableauFinal().is_adaptive())
+        self.assertFalse(mio.TableauFinal.classical_rk4().is_adaptive())
+
+        model = Model(1)
+        A0 = mio.AgeGroup(0)
+        model.parameters.TimeInfected[A0] = 6.
+        model.parameters.TransmissionProbabilityOnContact[A0] = 1.
+        model.populations[A0, InfectionState.Infected] = 50
+        model.populations.set_difference_from_total(
+            (A0, InfectionState.Susceptible), 8000)
+
+        integrator = mio.RKIntegratorCore(
+            mio.Tableau.classical_rk4(), mio.TableauFinal.classical_rk4())
+        result = simulate(0, 5, 0.5, model, integrator)
+        reference = simulate(0, 5, 0.5, model, mio.RKIntegratorCore())
+
+        # fixed steps of size 0.5, close to the adaptive solution
+        self.assertTrue(np.allclose(np.diff(result.as_ndarray()[0, :]), 0.5))
+        self.assertTrue(np.allclose(result.get_last_value(),
+                        reference.get_last_value(), rtol=1e-4))
+
 
 if __name__ == '__main__':
     unittest.main()
