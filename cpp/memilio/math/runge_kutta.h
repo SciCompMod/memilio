@@ -24,205 +24,163 @@
 
 #include <cassert>
 #include <cstdio>
-#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace mio
 {
 
 /**
- * Two scheme Runge-Kutta numerical integrator with adaptive step width
- * for ODE y'(t) = f(t,y) which is given by
- *    y_{n+1} = y_n + h*\sum_{i=1}^lb_ik_{ni}
- * with
- *    k_{ni} = f(t_n + c_i*h, y_n + h*\sum_{j=1}^{i-1}a_{ij}k_{nj})
- * where the general Butcher tableau is
- * 0   |
- * c_2 | a_{21}
- * c_3 | a_{31} a_{32}
- * ... | ............
- * c_s | a{s,1} a_{s,2}  ... a_{s,s-1}
- * ----------------------------------------------
- *     | b_1    b_2    ...   b_{s-1}     b_s
+ * @brief Butcher tableau of an explicit Runge-Kutta method with S stages.
  *
+ * A step of size h from (t_n, y_n) computes the stage values Y_i and stage derivatives k_i,
+ *    Y_i = y_n + h * sum_{j < i} a_{ij} k_j,   k_i = f(t_n + c_i * h, Y_i),   i = 1, ..., S,
+ * and the next value
+ *    y_{n+1} = y_n + h * sum_{i=1}^S b_i k_i.
+ * The coefficients are arranged in the Butcher tableau
+ *    c_1 | a_{11} ... a_{1S}
+ *    ... |  ...        ...
+ *    c_S | a_{S1} ... a_{SS}
+ *    ----+-------------------
+ *        | b_1    ... b_S
+ *        | b^_1   ... b^_S
+ * with a strictly lower triangular matrix a. The weights b^ of an embedded solution are optional. If they are given,
+ * the difference between both solutions is used to estimate the local error for adaptive step sizing. Otherwise,
+ * RKIntegratorCore makes steps of fixed size.
  *
- * By default, the adaptive Runge-Kutta-Fehlberg 4(5) method is used. Other tableaus can be specified using
- * RKIntegratorCore::set_tableaus, e.g. the fixed-step methods Tableau::classical_rk4 and TableauFinal::classical_rk4.
- * Tableau::entries[i] contains c_{i+2}, followed by the row a_{i+2,1}, ..., a_{i+2,i+1}.
+ * The default is the adaptive Runge-Kutta-Fehlberg 4(5) method, where the propagated solution is of fourth order
+ * and the embedded solution of fifth order:
+ *    0     |
+ *    1/4   | 1/4
+ *    3/8   | 3/32        9/32
+ *    12/13 | 1932/2197   -7200/2197    7296/2197
+ *    1     | 439/216     -8            3680/513     -845/4104
+ *    1/2   | -8/27       2             -3544/2565   1859/4104     -11/40
+ *    ------+-----------------------------------------------------------------------
+ *          | 25/216      0             1408/2565    2197/4104     -1/5        0
+ *          | 16/135      0             6656/12825   28561/56430   -9/50       2/55
  *
- * The RKF4's Butcher tableau is
- * 0     |
- * 1/4   | 1/4
- * 3/8   | 3/32        9/32
- * 12/13 | 1932/2197   −7200/2197    7296/2197
- * 1     | 439/216     -8            3680/513     -845/4104
- * 1/2   | -8/27       2             -3544/2565   1859/4104     -11/40
- * ----------------------------------------------------------------------------
- *       | 25/216      0             1408/2565    2197/4104     -1/5        0
- * The higher order (5th) approximation only differs by the last line which is
- *       | 16/135      0             6656/12825   28561/56430   -9/50       2/55
- *
+ * @tparam FP A floating point type, e.g., double.
  */
 template <typename FP>
 class Tableau
 {
 public:
-    std::vector<Eigen::VectorX<FP>> entries;
+    Eigen::MatrixX<FP> matrix; ///< Runge-Kutta matrix a (S x S, strictly lower triangular).
+    Eigen::VectorX<FP> nodes; ///< Nodes c, i.e., the relative times of the stages within a step.
+    Eigen::VectorX<FP> weights; ///< Weights b of the solution that is propagated.
+    Eigen::VectorX<FP> embedded_weights; ///< Weights b^ of the embedded solution, empty for fixed-step methods.
 
     /**
-     * @brief default is Runge-Kutta-Fehlberg4(5) tableau
+     * @brief Create a tableau from its coefficients, see Tableau.
+     * @param[in] matrix_ Runge-Kutta matrix a.
+     * @param[in] nodes_ Nodes c.
+     * @param[in] weights_ Weights b of the propagated solution.
+     * @param[in] embedded_weights_ Weights b^ of the embedded solution, or empty for fixed steps.
+     */
+    Tableau(Eigen::MatrixX<FP> matrix_, Eigen::VectorX<FP> nodes_, Eigen::VectorX<FP> weights_,
+            Eigen::VectorX<FP> embedded_weights_ = Eigen::VectorX<FP>())
+        : matrix(std::move(matrix_))
+        , nodes(std::move(nodes_))
+        , weights(std::move(weights_))
+        , embedded_weights(std::move(embedded_weights_))
+    {
+    }
+
+    /**
+     * @brief Default is the adaptive Runge-Kutta-Fehlberg 4(5) method.
      */
     Tableau()
+        : matrix(Eigen::MatrixX<FP>::Zero(6, 6))
+        , nodes(6)
+        , weights(6)
+        , embedded_weights(6)
     {
-        entries.resize(5);
-        for (size_t i = 0; i < entries.size(); i++) {
-            entries[i].resize(i + 2);
-        }
+        nodes[0] = 0.0;
+        nodes[1] = 0.25;
+        nodes[2] = 3 / 8.0;
+        nodes[3] = 12 / 13.0;
+        nodes[4] = 1.0;
+        nodes[5] = 0.5;
 
-        entries[0][0] = 0.25;
-        entries[0][1] = 0.25;
-        entries[1][0] = 3 / 8.0;
-        entries[1][1] = 3 / 32.0;
-        entries[1][2] = 9 / 32.0;
-        entries[2][0] = 12 / 13.0;
-        entries[2][1] = 1932 / 2197.0;
-        entries[2][2] = -7200 / 2197.0;
-        entries[2][3] = 7296 / 2197.0;
-        entries[3][0] = 1.0;
-        entries[3][1] = 439 / 216.0;
-        entries[3][2] = -8.0;
-        entries[3][3] = 3680 / 513.0;
-        entries[3][4] = -845 / 4104.0;
-        entries[4][0] = 0.5;
-        entries[4][1] = -8 / 27.0;
-        entries[4][2] = 2.0;
-        entries[4][3] = -3544 / 2565.0;
-        entries[4][4] = 1859 / 4104.0;
-        entries[4][5] = -11 / 40.0;
+        matrix(1, 0) = 0.25;
+        matrix(2, 0) = 3 / 32.0;
+        matrix(2, 1) = 9 / 32.0;
+        matrix(3, 0) = 1932 / 2197.0;
+        matrix(3, 1) = -7200 / 2197.0;
+        matrix(3, 2) = 7296 / 2197.0;
+        matrix(4, 0) = 439 / 216.0;
+        matrix(4, 1) = -8.0;
+        matrix(4, 2) = 3680 / 513.0;
+        matrix(4, 3) = -845 / 4104.0;
+        matrix(5, 0) = -8 / 27.0;
+        matrix(5, 1) = 2.0;
+        matrix(5, 2) = -3544 / 2565.0;
+        matrix(5, 3) = 1859 / 4104.0;
+        matrix(5, 4) = -11 / 40.0;
+
+        weights[0] = 25 / 216.0;
+        weights[1] = 0.0;
+        weights[2] = 1408 / 2565.0;
+        weights[3] = 2197 / 4104.0;
+        weights[4] = -0.2;
+        weights[5] = 0.0;
+
+        embedded_weights[0] = 16 / 135.0;
+        embedded_weights[1] = 0.0;
+        embedded_weights[2] = 6656 / 12825.0;
+        embedded_weights[3] = 28561 / 56430.0;
+        embedded_weights[4] = -9 / 50.0;
+        embedded_weights[5] = 2 / 55.0;
     }
 
-    /// @brief Explicit Euler method (order 1), use with TableauFinal::explicit_euler.
-    static Tableau explicit_euler()
+    /// @brief Number of stages S of the method.
+    Eigen::Index get_num_stages() const
     {
-        Tableau tab;
-        tab.entries.clear();
-        return tab;
+        return weights.size();
     }
 
-    /// @brief Explicit midpoint method (order 2), use with TableauFinal::midpoint.
-    static Tableau midpoint()
-    {
-        Tableau tab;
-        tab.entries = {Eigen::VectorX<FP>{{0.5, 0.5}}};
-        return tab;
-    }
-
-    /// @brief Kutta's third order method, use with TableauFinal::kutta3.
-    static Tableau kutta3()
-    {
-        Tableau tab;
-        tab.entries = {Eigen::VectorX<FP>{{0.5, 0.5}}, Eigen::VectorX<FP>{{1.0, -1.0, 2.0}}};
-        return tab;
-    }
-
-    /// @brief Classical Runge-Kutta method of fourth order, use with TableauFinal::classical_rk4.
-    static Tableau classical_rk4()
-    {
-        Tableau tab;
-        tab.entries = {Eigen::VectorX<FP>{{0.5, 0.5}}, Eigen::VectorX<FP>{{0.5, 0.0, 0.5}},
-                       Eigen::VectorX<FP>{{1.0, 0.0, 0.0, 1.0}}};
-        return tab;
-    }
-};
-
-/*
- * Final row(s) of the Butcher tableau
- *
- * Repitition from above: Runge-Kutta-4 is:
- *       | 25/216      0             1408/2565    2197/1404     -1/5        0
- * The higher order (5th) approximation only differs by the last line which is
- *       | 16/135      0             6656/12825   28561/56430   -9/50       2/55
- *
- */
-template <typename FP>
-class TableauFinal
-{
-public:
-    Eigen::VectorX<FP> entries_low;
-    Eigen::VectorX<FP> entries_high;
-
-    /**
-     * @brief default is Runge-Kutta-Fehlberg4(5) tableau
-     */
-    TableauFinal()
-    {
-        entries_low.resize(6);
-        entries_high.resize(6);
-
-        entries_low[0]  = 25 / 216.0;
-        entries_low[1]  = 0.0;
-        entries_low[2]  = 1408 / 2565.0;
-        entries_low[3]  = 2197 / 4104.0;
-        entries_low[4]  = -0.2;
-        entries_low[5]  = 0.0;
-        entries_high[0] = 16 / 135.0;
-        entries_high[1] = 0.0;
-        entries_high[2] = 6656 / 12825.0;
-        entries_high[3] = 28561 / 56430.0;
-        entries_high[4] = -9 / 50.0;
-        entries_high[5] = 2 / 55.0;
-    }
-
-    /**
-     * @brief Specifies whether the tableau contains the entries_high weights of an embedded solution used to estimate
-     * the local error for adaptive step size determination. If entries_high is empty, RKIntegratorCore performs
-     * fixed-size steps using the entries_low weights.
-     */
+    /// @brief Whether the method contains an embedded solution for adaptive step sizing.
     bool is_adaptive() const
     {
-        return entries_high.size() > 0;
+        return embedded_weights.size() > 0;
     }
 
-    /// @brief Explicit Euler method (order 1) with fixed steps, use with Tableau::explicit_euler.
-    static TableauFinal explicit_euler()
+    /// @brief Explicit Euler method (order 1) with fixed steps.
+    static Tableau explicit_euler()
     {
-        return fixed_step({1.0});
+        return Tableau(Eigen::MatrixX<FP>{{0.0}}, Eigen::VectorX<FP>{{0.0}}, Eigen::VectorX<FP>{{1.0}});
     }
 
-    /// @brief Explicit midpoint method (order 2) with fixed steps, use with Tableau::midpoint.
-    static TableauFinal midpoint()
+    /// @brief Explicit midpoint method (order 2) with fixed steps.
+    static Tableau midpoint()
     {
-        return fixed_step({0.0, 1.0});
+        return Tableau(Eigen::MatrixX<FP>{{0.0, 0.0}, {0.5, 0.0}}, Eigen::VectorX<FP>{{0.0, 0.5}},
+                       Eigen::VectorX<FP>{{0.0, 1.0}});
     }
 
-    /// @brief Kutta's third order method with fixed steps, use with Tableau::kutta3.
-    static TableauFinal kutta3()
+    /// @brief Kutta's third order method with fixed steps.
+    static Tableau kutta3()
     {
-        return fixed_step({1 / 6.0, 4 / 6.0, 1 / 6.0});
+        return Tableau(Eigen::MatrixX<FP>{{0.0, 0.0, 0.0}, {0.5, 0.0, 0.0}, {-1.0, 2.0, 0.0}},
+                       Eigen::VectorX<FP>{{0.0, 0.5, 1.0}}, Eigen::VectorX<FP>{{1 / 6.0, 4 / 6.0, 1 / 6.0}});
     }
 
-    /// @brief Classical Runge-Kutta method of fourth order with fixed steps, use with Tableau::classical_rk4.
-    static TableauFinal classical_rk4()
+    /// @brief Classical Runge-Kutta method of fourth order with fixed steps.
+    static Tableau classical_rk4()
     {
-        return fixed_step({1 / 6.0, 1 / 3.0, 1 / 3.0, 1 / 6.0});
-    }
-
-private:
-    static TableauFinal fixed_step(std::initializer_list<FP> weights)
-    {
-        TableauFinal tab;
-        tab.entries_low = Eigen::VectorX<FP>{weights};
-        tab.entries_high.resize(0);
-        return tab;
+        return Tableau(
+            Eigen::MatrixX<FP>{{0.0, 0.0, 0.0, 0.0}, {0.5, 0.0, 0.0, 0.0}, {0.0, 0.5, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}},
+            Eigen::VectorX<FP>{{0.0, 0.5, 0.5, 1.0}}, Eigen::VectorX<FP>{{1 / 6.0, 1 / 3.0, 1 / 3.0, 1 / 6.0}});
     }
 };
 
 /**
  * @brief Stage values of the accepted steps of an explicit Runge-Kutta method.
  *
- * For each step from t_n to t_{n+1} = t_n + h_n, the start time t_n, the step size h_n and the stage values Y_s,
- * s = 1, ..., S, are stored, where Y_s = y_n + h_n * sum_{r < s} a_{sr} k_r and k_s = f(Y_s, t_n + c_s h_n).
- * Used, e.g., by the stage-aligned Runge-Kutta scheme, see https://doi.org/10.1016/j.matcom.2026.08.029.
+ * For each step from t_n to t_{n+1} = t_n + h_n, the start time t_n, the step size h_n and the stage values Y_i,
+ * i = 1, ..., S, are stored, see Tableau. Used, e.g., by the stage-aligned Runge-Kutta scheme, see
+ * https://doi.org/10.1016/j.matcom.2026.08.029.
  *
  * The memory allocated for the steps is reused after `clear()` is called.
  *
@@ -234,23 +192,11 @@ class RungeKuttaStageHistory
 public:
     /**
      * @brief Remove all steps and set the method that is used for the following steps.
-     * @param[in] tab Butcher tableau of the method, see Tableau.
-     * @param[in] final_tab Weights of the method. The propagated solution entries_low is used.
+     * @param[in] tab Butcher tableau of the method.
      */
-    void set_tableaus(const Tableau<FP>& tab, const TableauFinal<FP>& final_tab)
+    void set_tableau(const Tableau<FP>& tab)
     {
-        const Eigen::Index num_stages = final_tab.entries_low.size();
-        assert(static_cast<Eigen::Index>(tab.entries.size()) == num_stages - 1);
-        m_a = Eigen::MatrixX<FP>::Zero(num_stages, num_stages);
-        m_c = Eigen::VectorX<FP>::Zero(num_stages);
-        for (Eigen::Index s = 1; s < num_stages; ++s) {
-            const auto& row = tab.entries[static_cast<size_t>(s - 1)];
-            m_c[s]          = row[0];
-            for (Eigen::Index r = 1; r < row.size(); ++r) {
-                m_a(s, r - 1) = row[r];
-            }
-        }
-        m_b         = final_tab.entries_low;
+        m_tableau   = tab;
         m_num_steps = 0;
     }
 
@@ -261,24 +207,33 @@ public:
     }
 
     /**
-     * @brief Add a step.
+     * @brief Storage for the stage values of the next step, with one column per stage.
+     * The step is only added to the history by add_step, so the storage may be overwritten before, e.g., by a
+     * rejected step of an adaptive method.
+     * @param[in] num_values Number of values per stage.
+     */
+    Eigen::MatrixX<FP>& get_next_stage_values(Eigen::Index num_values)
+    {
+        if (m_num_steps == m_stage_values.size()) {
+            m_times.emplace_back();
+            m_step_sizes.emplace_back();
+            m_stage_values.emplace_back();
+        }
+        auto& stage_values = m_stage_values[m_num_steps];
+        stage_values.resize(num_values, m_tableau.get_num_stages());
+        return stage_values;
+    }
+
+    /**
+     * @brief Add a step whose stage values were written into get_next_stage_values.
      * @param[in] t Start time of the step.
      * @param[in] h Step size.
-     * @param[in] stage_values Stage values with one column per stage.
      */
-    void add_step(FP t, FP h, Eigen::Ref<const Eigen::MatrixX<FP>> stage_values)
+    void add_step(FP t, FP h)
     {
-        assert(stage_values.cols() == get_num_stages());
-        if (m_num_steps == m_stage_values.size()) {
-            m_times.push_back(t);
-            m_step_sizes.push_back(h);
-            m_stage_values.emplace_back(stage_values);
-        }
-        else {
-            m_times[m_num_steps]        = t;
-            m_step_sizes[m_num_steps]   = h;
-            m_stage_values[m_num_steps] = stage_values;
-        }
+        assert(m_num_steps < m_stage_values.size());
+        m_times[m_num_steps]      = t;
+        m_step_sizes[m_num_steps] = h;
         ++m_num_steps;
     }
 
@@ -308,10 +263,10 @@ public:
         return m_step_sizes[step];
     }
 
-    /// @brief Time t_n + c_s * h_n at which the stage s of a step is evaluated.
+    /// @brief Time t_n + c_i * h_n at which the stage i of a step is evaluated.
     FP get_stage_time(size_t step, Eigen::Index stage) const
     {
-        return get_time(step) + m_c[stage] * get_step_size(step);
+        return get_time(step) + m_tableau.nodes[stage] * get_step_size(step);
     }
 
     /// @brief Stage values of a step, one column per stage.
@@ -321,33 +276,14 @@ public:
         return m_stage_values[step];
     }
 
-    /// @brief Number of stages S of the method.
-    Eigen::Index get_num_stages() const
+    /// @brief The Butcher tableau of the method that computed the steps.
+    const Tableau<FP>& get_tableau() const
     {
-        return m_b.size();
-    }
-
-    /// @brief Runge-Kutta matrix a of the method (S x S).
-    const Eigen::MatrixX<FP>& get_a() const
-    {
-        return m_a;
-    }
-
-    /// @brief Weights b of the propagated solution.
-    const Eigen::VectorX<FP>& get_b() const
-    {
-        return m_b;
-    }
-
-    /// @brief Nodes c of the method.
-    const Eigen::VectorX<FP>& get_c() const
-    {
-        return m_c;
+        return m_tableau;
     }
 
 private:
-    Eigen::MatrixX<FP> m_a;
-    Eigen::VectorX<FP> m_b, m_c;
+    Tableau<FP> m_tableau;
     std::vector<FP> m_times;
     std::vector<FP> m_step_sizes;
     std::vector<Eigen::MatrixX<FP>> m_stage_values;
@@ -355,10 +291,11 @@ private:
 };
 
 /**
- * @brief Two scheme Runge-Kutta numerical integrator with adaptive step width
+ * @brief Explicit Runge-Kutta integrator with adaptive or fixed step size.
  *
  * This class integrates a system of ODEs via the step method. By default, the adaptive Runge-Kutta-Fehlberg 4(5)
- * method is used. Other explicit methods can be used with set_tableaus (see Tableau and TableauFinal).
+ * method is used. Other explicit methods can be set with set_tableau, see Tableau. Methods without an embedded
+ * solution make steps of fixed size.
  *
  * Optionally, the stage values of all accepted steps are recorded, e.g., to apply the
  * identical Runge-Kutta steps to subpopulations, see RungeKuttaStageHistory.
@@ -392,15 +329,14 @@ public:
     }
 
     /**
-     * @brief Set up the integrator with the given method (see set_tableaus).
+     * @brief Set up the integrator with the given method (see set_tableau).
      * Uses the default tolerances and step size bounds, which only affect adaptive methods.
      * @param tab Butcher tableau of the method.
-     * @param final_tab Weights of the method.
      */
-    RKIntegratorCore(const Tableau<FP>& tab, const TableauFinal<FP>& final_tab)
+    RKIntegratorCore(const Tableau<FP>& tab)
         : RKIntegratorCore()
     {
-        set_tableaus(tab, final_tab);
+        set_tableau(tab);
     }
 
     std::unique_ptr<OdeIntegratorCore<FP>> clone() const override
@@ -433,18 +369,23 @@ public:
     }
 
     /**
-     * @brief Set the method used for integration.
+     * @brief Set the method used for integration. Clears the stage history.
      * @param tab Butcher tableau of the method.
-     * @param final_tab Weights of the method.
      */
-    void set_tableaus(const Tableau<FP>& tab, const TableauFinal<FP>& final_tab)
+    void set_tableau(const Tableau<FP>& tab)
     {
-        assert(static_cast<Eigen::Index>(tab.entries.size()) == final_tab.entries_low.size() - 1);
-        assert(!final_tab.is_adaptive() || final_tab.entries_high.size() == final_tab.entries_low.size());
-        m_tab       = tab;
-        m_tab_final = final_tab;
-        m_kt_values.resize(Eigen::NoChange, m_tab_final.entries_low.size());
-        reset_stage_history();
+        assert(tab.matrix.rows() == tab.get_num_stages() && tab.matrix.cols() == tab.get_num_stages());
+        assert(tab.nodes.size() == tab.get_num_stages());
+        assert(!tab.is_adaptive() || tab.embedded_weights.size() == tab.get_num_stages());
+        m_tab = tab;
+        m_kt_values.resize(Eigen::NoChange, m_tab.get_num_stages());
+        m_stage_history.set_tableau(m_tab);
+    }
+
+    /// @brief The Butcher tableau of the method used for integration.
+    const Tableau<FP>& get_tableau() const
+    {
+        return m_tab;
     }
 
     /**
@@ -468,7 +409,7 @@ public:
     /// @brief Remove all steps from the stage history.
     void reset_stage_history()
     {
-        m_stage_history.set_tableaus(m_tab, m_tab_final);
+        m_stage_history.clear();
     }
 
     /**
@@ -487,7 +428,7 @@ public:
 
     /**
      * @brief Make a single integration step of a system of ODEs and adapt the step size.
-     * If the method is not adaptive (see TableauFinal::is_adaptive), a step of size dt is made and dt is not changed.
+     * If the method is not adaptive (see Tableau::is_adaptive), a step of size dt is made and dt is not changed.
      * @param[in] yt value of y at t, y(t)
      * @param[in,out] t current time
      * @param[in,out] dt current time step size h=dt
@@ -500,27 +441,25 @@ public:
         using std::min;
         using std::pow;
 
+        assert(0 <= this->get_dt_min());
+        assert(this->get_dt_min() <= this->get_dt_max());
+
         if (m_yt_eval.size() != yt.size()) {
             m_yt_eval.resize(yt.size());
-            m_kt_values.resize(yt.size(), m_tab_final.entries_low.size());
-        }
-        if (m_record_stages && (m_stage_values.rows() != yt.size() || m_stage_values.cols() != m_kt_values.cols())) {
-            m_stage_values.resize(yt.size(), m_kt_values.cols());
+            m_kt_values.resize(yt.size(), m_tab.get_num_stages());
         }
 
         m_yt_eval = yt;
 
-        if (!m_tab_final.is_adaptive()) {
+        // step calculation for fixed-step methods, which do not use the step size bounds
+        if (!m_tab.is_adaptive()) {
             compute_stages(f, t, dt, ytp1);
             ytp1 = m_yt_eval;
-            ytp1 += (dt * (m_kt_values * m_tab_final.entries_low));
+            ytp1 += (dt * (m_kt_values * m_tab.weights));
             record_step(t, dt);
             t += dt;
             return true;
         }
-
-        assert(0 <= this->get_dt_min());
-        assert(this->get_dt_min() <= this->get_dt_max());
 
         if (dt < this->get_dt_min() || dt > this->get_dt_max()) {
             mio::log_warning("IntegratorCore: Restricting given step size dt = {} to [{}, {}].", dt, this->get_dt_min(),
@@ -541,9 +480,9 @@ public:
             compute_stages(f, t, dt, ytp1);
             // calculate low order estimate
             ytp1 = m_yt_eval;
-            ytp1 += (dt * (m_kt_values * m_tab_final.entries_low));
+            ytp1 += (dt * (m_kt_values * m_tab.weights));
             // truncation error estimate: yt_low - yt_high = O(h^(p+1)) where p = order of convergence
-            m_error_estimate = dt * (m_kt_values * (m_tab_final.entries_high - m_tab_final.entries_low)).array().abs();
+            m_error_estimate = dt * (m_kt_values * (m_tab.embedded_weights - m_tab.weights)).array().abs();
             // calculate mixed tolerance
             m_eps = m_abs_tol + ytp1.array().abs() * m_rel_tol;
 
@@ -560,7 +499,7 @@ public:
             // compute new value for dt
             // converged implies eps/error_estimate >= 1, so dt will be increased for the next step
             // hence !converged implies 0 < eps/error_estimate < 1, strictly decreasing dt
-            dt_new = dt * pow((m_eps / m_error_estimate).minCoeff(), (1. / (m_tab_final.entries_low.size() - 1)));
+            dt_new = dt * pow((m_eps / m_error_estimate).minCoeff(), (1. / (m_tab.get_num_stages() - 1)));
             // safety factor for more conservative step increases,
             // and to avoid dt_new -> dt for step decreases when |error_estimate - eps| -> 0
             dt_new *= 0.9;
@@ -575,7 +514,6 @@ public:
 
 protected:
     Tableau<FP> m_tab;
-    TableauFinal<FP> m_tab_final;
     FP m_abs_tol, m_rel_tol;
     mutable Eigen::Matrix<FP, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor> m_kt_values;
     mutable Eigen::VectorX<FP> m_yt_eval;
@@ -583,43 +521,43 @@ protected:
 private:
     /**
      * @brief Compute the stage derivatives k_i of a step of size dt from m_yt_eval at t and store them in m_kt_values.
+     * If stages are recorded, the stage values are written directly into the stage history.
      * @param[in] f Right-hand side of the ODE.
      * @param[in] t Start time of the step.
      * @param[in] dt Step size.
-     * @param[out] ytp1 Used as temporary storage for the stage values.
+     * @param[out] ytp1 Used as temporary storage for the stage values, if they are not recorded.
      */
     void compute_stages(const DerivFunction<FP>& f, FP t, FP dt, Eigen::Ref<Eigen::VectorX<FP>> ytp1) const
     {
+        Eigen::MatrixX<FP>* stage_values =
+            m_record_stages ? &m_stage_history.get_next_stage_values(m_yt_eval.size()) : nullptr;
         FP t_eval; // shifted time for evaluating yt
         // compute first column of kt, i.e. kt_0 for each y in yt_eval
         f(m_yt_eval, t, m_kt_values.col(0));
-        if (m_record_stages) {
-            m_stage_values.col(0) = m_yt_eval;
+        if (stage_values) {
+            stage_values->col(0) = m_yt_eval;
         }
 
         for (Eigen::Index i = 1; i < m_kt_values.cols(); i++) {
             // we first compute k_n1 for each y_j, then k_n2 for each y_j, etc.
             t_eval = t;
-            t_eval += m_tab.entries[i - 1][0] *
-                      dt; // t_eval = t + c_i * h // note: line zero of Butcher tableau not stored in array
-            // use ytp1 as temporary storage for evaluating m_kt_values[i]
-            ytp1 = m_yt_eval;
-            for (Eigen::Index k = 1; k < m_tab.entries[i - 1].size(); k++) {
-                ytp1 += (dt * m_tab.entries[i - 1][k]) * m_kt_values.col(k - 1);
+            t_eval += m_tab.nodes[i] * dt; // t_eval = t + c_i * h
+            Eigen::Ref<Eigen::VectorX<FP>> y_stage =
+                stage_values ? Eigen::Ref<Eigen::VectorX<FP>>(stage_values->col(i)) : ytp1;
+            y_stage = m_yt_eval;
+            for (Eigen::Index j = 0; j < i; j++) {
+                y_stage += (dt * m_tab.matrix(i, j)) * m_kt_values.col(j);
             }
-            if (m_record_stages) {
-                m_stage_values.col(i) = ytp1;
-            }
-            // get the derivatives, i.e., compute kt_i for all y in ytp1: kt_i = f(t_eval, ytp1_low)
-            f(ytp1, t_eval, m_kt_values.col(i));
+            // get the derivatives, i.e., compute kt_i for all y in y_stage: kt_i = f(t_eval, y_stage)
+            f(y_stage, t_eval, m_kt_values.col(i));
         }
     }
 
-    /// @brief Add the stages of the last computed step to the stage history, if recording is enabled.
+    /// @brief Add the last computed step to the stage history, if recording is enabled.
     void record_step(FP t, FP dt) const
     {
         if (m_record_stages) {
-            m_stage_history.add_step(t, dt, m_stage_values);
+            m_stage_history.add_step(t, dt);
         }
     }
 
@@ -627,7 +565,6 @@ private:
         m_error_estimate; // tolerance and estimate used for time step adaption
     bool m_record_stages = false; ///< Whether stage values of accepted steps are recorded.
     mutable RungeKuttaStageHistory<FP> m_stage_history; ///< Stage values of the recorded steps.
-    mutable Eigen::MatrixX<FP> m_stage_values; ///< Stage values of the current step, one column per stage.
 };
 
 } // namespace mio
