@@ -27,11 +27,14 @@
 
 #include <pybind11/embed.h>
 
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <vector>
 #include <string>
 
 namespace py = pybind11;
+namespace fs = std::filesystem;
 
 struct CustomLogger : mio::LogAlways {
     using Type = std::vector<
@@ -94,10 +97,10 @@ int main(int /*argc*/, char* argv[])
     py::scoped_interpreter guard{};
 
     fs::path exeDir = fs::absolute(argv[0]).parent_path();
-    py::module_::import("sys").attr("path").attr("append")((exeDir / "python").string());
+    py::module_::import("sys").attr("path").attr("insert")(0, (exeDir / "python").string());
 
     py::module_ mod = py::module_::import("PythonTestPkg");
-    int sum         = mod.attr("add")(3, 4).cast<int>();
+    int sum         = mod.attr("carehome_model")(4, 4).cast<int>();
     std::cout << sum << "\n";
     // mio::set_log_level(mio::LogLevel::warn);
     // // One age group goes to work and the other does not.

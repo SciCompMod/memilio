@@ -186,6 +186,8 @@ ActivityType return_from_hospital(PersonalRandomNumberGenerator& /*rng*/, const 
                                   TimeSpan /*dt*/, const Parameters& /*params*/)
 {
 
+    mio::unused(t);
+
 #ifdef MEMILIO_USE_JULIA_LIB
     if (!(person.get_location_type() == LocationType::Hospital || person.get_location_type() == LocationType::ICU)) {
         return person.get_activity_type();
