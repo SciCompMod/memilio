@@ -11,5 +11,5 @@ set_target_properties(hospital_model PROPERTIES
     INSTALL_RPATH "${JULIA_BUNDLE}/lib;${JULIA_BUNDLE}/lib/julia")
 
 add_executable(care_home_demonstrator care_home_demonstrator.cpp)
-target_link_libraries(care_home_demonstrator PRIVATE memilio abm)
+target_link_libraries(care_home_demonstrator PRIVATE memilio abm pybind11::embed)
 target_compile_options(care_home_demonstrator PRIVATE ${MEMILIO_CXX_FLAGS_ENABLE_WARNING_ERRORS})

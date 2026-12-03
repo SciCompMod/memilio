@@ -25,9 +25,13 @@
 #include "abm/parameters.h"
 #include "memilio/io/directories.h"
 
+#include <pybind11/embed.h>
+
 #include <fstream>
 #include <vector>
 #include <string>
+
+namespace py = pybind11;
 
 struct CustomLogger : mio::LogAlways {
     using Type = std::vector<
@@ -85,90 +89,98 @@ void write_custom_log_to_file(const mio::History<mio::DataWriterToMemory, Custom
     }
 }
 
-int main()
+int main(int /*argc*/, char* argv[])
 {
-    mio::set_log_level(mio::LogLevel::warn);
-    // One age group goes to work and the other does not.
-    size_t num_age_groups           = 2;
-    const auto age_group_go_to_work = mio::AgeGroup(0);
-    const auto age_group_other      = mio::AgeGroup(1);
+    py::scoped_interpreter guard{};
 
-    // Create the model with 2 age groups.
-    auto model = mio::abm::Model(num_age_groups);
-    // Set same infection parameter for all age groups
-    model.parameters.get<mio::abm::TimeExposedToNoSymptoms>()       = mio::ParameterDistributionLogNormal(1.35, 0.25);
-    model.parameters.get<mio::abm::SymptomsPerInfectedNoSymptoms>() = 0.6;
-    model.parameters.get<mio::abm::TimeInfectedNoSymptomsToSymptoms>() =
-        mio::ParameterDistributionLogNormal(0.91, 0.61);
-    model.parameters.get<mio::abm::SeverePerInfectedSymptoms>() = 0.0;
+    fs::path exeDir = fs::absolute(argv[0]).parent_path();
+    py::module_::import("sys").attr("path").attr("append")((exeDir / "python").string());
 
-    // Set the age group the can go to work
-    model.parameters.get<mio::abm::AgeGroupGotoWork>()                       = false;
-    model.parameters.get<mio::abm::AgeGroupGotoWork>()[age_group_go_to_work] = true;
+    py::module_ mod = py::module_::import("PythonTestPkg");
+    int sum         = mod.attr("add")(3, 4).cast<int>();
+    std::cout << sum << "\n";
+    // mio::set_log_level(mio::LogLevel::warn);
+    // // One age group goes to work and the other does not.
+    // size_t num_age_groups           = 2;
+    // const auto age_group_go_to_work = mio::AgeGroup(0);
+    // const auto age_group_other      = mio::AgeGroup(1);
 
-    // Check if the parameters satisfy their contraints.
-    model.parameters.check_constraints();
+    // // Create the model with 2 age groups.
+    // auto model = mio::abm::Model(num_age_groups);
+    // // Set same infection parameter for all age groups
+    // model.parameters.get<mio::abm::TimeExposedToNoSymptoms>()       = mio::ParameterDistributionLogNormal(1.35, 0.25);
+    // model.parameters.get<mio::abm::SymptomsPerInfectedNoSymptoms>() = 0.6;
+    // model.parameters.get<mio::abm::TimeInfectedNoSymptomsToSymptoms>() =
+    //     mio::ParameterDistributionLogNormal(0.91, 0.61);
+    // model.parameters.get<mio::abm::SeverePerInfectedSymptoms>() = 0.0;
 
-    // Only one household with 100 persons, 50 of them go to work and 50 do not.
-    size_t n_persons = 100;
-    auto home        = model.add_location(mio::abm::LocationType::Home);
-    // Add work location
-    auto work = model.add_location(mio::abm::LocationType::Work);
-    for (size_t i = 0; i < n_persons; ++i) {
-        if (i < n_persons / 2) {
-            auto person = model.add_person(home, age_group_go_to_work, mio::abm::ActivityType::Home);
-            model.get_person(person).set_assigned_location(mio::abm::ActivityType::Work, work, model.get_id());
-            model.get_person(person).set_assigned_location(mio::abm::ActivityType::Home, home, model.get_id());
-        }
-        else {
-            auto person = model.add_person(home, age_group_other, mio::abm::ActivityType::Home);
-            model.get_person(person).set_assigned_location(mio::abm::ActivityType::Home, home, model.get_id());
-        }
-    }
+    // // Set the age group the can go to work
+    // model.parameters.get<mio::abm::AgeGroupGotoWork>()                       = false;
+    // model.parameters.get<mio::abm::AgeGroupGotoWork>()[age_group_go_to_work] = true;
 
-    // Consider only contact transmission
-    model.parameters.get<mio::abm::AerosolTransmissionRates>() = 0;
-    // Set contact rate at home
-    model.get_location(home).get_infection_parameters().get<mio::abm::ContactRates>().get_baseline().setConstant(3.0);
-    // Set infection rate from viral shed
-    model.parameters.get<mio::abm::InfectionRateFromViralShed>() = 0.5;
+    // // Check if the parameters satisfy their contraints.
+    // model.parameters.check_constraints();
 
-    // Assign infection state to each person.
-    // The infection states are chosen randomly with the following distribution
-    auto start_date = mio::abm::TimePoint(0);
-    std::vector<ScalarType> infection_distribution{0.9, 0.05, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0};
-    for (auto& person : model.get_persons()) {
-        mio::abm::InfectionState infection_state = mio::abm::InfectionState(
-            mio::DiscreteDistribution<size_t>::get_instance()(mio::thread_local_rng(), infection_distribution));
-        auto rng = mio::abm::PersonalRandomNumberGenerator(model.get_rng(), person);
-        if (infection_state != mio::abm::InfectionState::Susceptible) {
-            person.add_new_infection(mio::abm::Infection(rng, mio::abm::VirusVariant::Wildtype, person.get_age(),
-                                                         model.parameters, start_date, infection_state));
-        }
-    }
+    // // Only one household with 100 persons, 50 of them go to work and 50 do not.
+    // size_t n_persons = 100;
+    // auto home        = model.add_location(mio::abm::LocationType::Home);
+    // // Add work location
+    // auto work = model.add_location(mio::abm::LocationType::Work);
+    // for (size_t i = 0; i < n_persons; ++i) {
+    //     if (i < n_persons / 2) {
+    //         auto person = model.add_person(home, age_group_go_to_work, mio::abm::ActivityType::Home);
+    //         model.get_person(person).set_assigned_location(mio::abm::ActivityType::Work, work, model.get_id());
+    //         model.get_person(person).set_assigned_location(mio::abm::ActivityType::Home, home, model.get_id());
+    //     }
+    //     else {
+    //         auto person = model.add_person(home, age_group_other, mio::abm::ActivityType::Home);
+    //         model.get_person(person).set_assigned_location(mio::abm::ActivityType::Home, home, model.get_id());
+    //     }
+    // }
 
-    // Run the simulation for 10 days.
-    auto tmax = start_date + mio::abm::days(10);
-    auto sim  = mio::abm::Simulation(start_date, std::move(model));
+    // // Consider only contact transmission
+    // model.parameters.get<mio::abm::AerosolTransmissionRates>() = 0;
+    // // Set contact rate at home
+    // model.get_location(home).get_infection_parameters().get<mio::abm::ContactRates>().get_baseline().setConstant(3.0);
+    // // Set infection rate from viral shed
+    // model.parameters.get<mio::abm::InfectionRateFromViralShed>() = 0.5;
 
-    // Create a history object to store the time series of the infection states.
-    mio::History<mio::abm::TimeSeriesWriter, mio::abm::LogInfectionState> historyTimeSeries{
-        Eigen::Index(mio::abm::InfectionState::Count)};
-    mio::History<mio::DataWriterToMemory, CustomLogger> historyCustom;
+    // // Assign infection state to each person.
+    // // The infection states are chosen randomly with the following distribution
+    // auto start_date = mio::abm::TimePoint(0);
+    // std::vector<ScalarType> infection_distribution{0.9, 0.05, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0};
+    // for (auto& person : model.get_persons()) {
+    //     mio::abm::InfectionState infection_state = mio::abm::InfectionState(
+    //         mio::DiscreteDistribution<size_t>::get_instance()(mio::thread_local_rng(), infection_distribution));
+    //     auto rng = mio::abm::PersonalRandomNumberGenerator(model.get_rng(), person);
+    //     if (infection_state != mio::abm::InfectionState::Susceptible) {
+    //         person.add_new_infection(mio::abm::Infection(rng, mio::abm::VirusVariant::Wildtype, person.get_age(),
+    //                                                      model.parameters, start_date, infection_state));
+    //     }
+    // }
 
-    // Run the simulation until tmax with the history object.
-    sim.advance(tmax, historyTimeSeries, historyCustom);
+    // // Run the simulation for 10 days.
+    // auto tmax = start_date + mio::abm::days(10);
+    // auto sim  = mio::abm::Simulation(start_date, std::move(model));
 
-    write_custom_log_to_file(
-        historyCustom,
-        mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "output.csv", sim);
+    // // Create a history object to store the time series of the infection states.
+    // mio::History<mio::abm::TimeSeriesWriter, mio::abm::LogInfectionState> historyTimeSeries{
+    //     Eigen::Index(mio::abm::InfectionState::Count)};
+    // mio::History<mio::DataWriterToMemory, CustomLogger> historyCustom;
 
-    // Write results to a file. Also print the filepath to make it easier to find
-    auto outpath = mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "history.txt";
-    std::ofstream outfile(outpath);
-    std::get<0>(historyTimeSeries.get_log())
-        .print_table(outfile, {"S", "E", "I_NS", "I_Sy", "I_Sev", "I_Crit", "R", "D"}, 7, 4);
-    std::cout << "Results written to " << outpath << std::endl;
+    // // Run the simulation until tmax with the history object.
+    // sim.advance(tmax, historyTimeSeries, historyCustom);
+
+    // write_custom_log_to_file(
+    //     historyCustom,
+    //     mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "output.csv", sim);
+
+    // // Write results to a file. Also print the filepath to make it easier to find
+    // auto outpath = mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "history.txt";
+    // std::ofstream outfile(outpath);
+    // std::get<0>(historyTimeSeries.get_log())
+    //     .print_table(outfile, {"S", "E", "I_NS", "I_Sy", "I_Sev", "I_Crit", "R", "D"}, 7, 4);
+    // std::cout << "Results written to " << outpath << std::endl;
 
     return 0;
 }
