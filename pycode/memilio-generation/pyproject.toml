@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 bindings = [
-  "libclang-ng==21.1.8.2",
+  "clang==21.*",
 ]
 dev = []
 
