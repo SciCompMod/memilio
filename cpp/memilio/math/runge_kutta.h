@@ -207,25 +207,33 @@ public:
     }
 
     /**
-     * @brief Storage for the stage values of the next step, with one column per stage.
+     * @brief Prepare the storage for the stage values of the next step, see get_next_stage_value.
      * The step is only added to the history by add_step, so the storage may be overwritten before, e.g., by a
      * rejected step of an adaptive method.
      * @param[in] num_values Number of values per stage.
      */
-    Eigen::MatrixX<FP>& get_next_stage_values(Eigen::Index num_values)
+    void prepare_next_step(Eigen::Index num_values)
     {
         if (m_num_steps == m_stage_values.size()) {
             m_times.emplace_back();
             m_step_sizes.emplace_back();
             m_stage_values.emplace_back();
         }
-        auto& stage_values = m_stage_values[m_num_steps];
-        stage_values.resize(num_values, m_tableau.get_num_stages());
-        return stage_values;
+        m_stage_values[m_num_steps].resize(num_values, m_tableau.get_num_stages());
     }
 
     /**
-     * @brief Add a step whose stage values were written into get_next_stage_values.
+     * @brief Storage for the value of a stage of the next step, see prepare_next_step.
+     * @param[in] stage Index of the stage.
+     */
+    Eigen::Ref<Eigen::VectorX<FP>> get_next_stage_value(Eigen::Index stage)
+    {
+        assert(m_num_steps < m_stage_values.size());
+        return m_stage_values[m_num_steps].col(stage);
+    }
+
+    /**
+     * @brief Add the step whose stage values were written into get_next_stage_value.
      * @param[in] t Start time of the step.
      * @param[in] h Step size.
      */
@@ -453,7 +461,7 @@ public:
 
         // step calculation for fixed-step methods, which do not use the step size bounds
         if (!m_tab.is_adaptive()) {
-            compute_stages(f, t, dt, ytp1);
+            compute_kt_values(f, t, dt, ytp1);
             ytp1 = m_yt_eval;
             ytp1 += (dt * (m_kt_values * m_tab.weights));
             record_step(t, dt);
@@ -477,7 +485,7 @@ public:
                 dt_is_invalid = true;
                 dt            = this->get_dt_min();
             }
-            compute_stages(f, t, dt, ytp1);
+            compute_kt_values(f, t, dt, ytp1);
             // calculate low order estimate
             ytp1 = m_yt_eval;
             ytp1 += (dt * (m_kt_values * m_tab.weights));
@@ -527,23 +535,25 @@ private:
      * @param[in] dt Step size.
      * @param[out] ytp1 Used as temporary storage for the stage values, if they are not recorded.
      */
-    void compute_stages(const DerivFunction<FP>& f, FP t, FP dt, Eigen::Ref<Eigen::VectorX<FP>> ytp1) const
+    void compute_kt_values(const DerivFunction<FP>& f, FP t, FP dt, Eigen::Ref<Eigen::VectorX<FP>> ytp1) const
     {
-        Eigen::MatrixX<FP>* stage_values =
-            m_record_stages ? &m_stage_history.get_next_stage_values(m_yt_eval.size()) : nullptr;
+        if (m_record_stages) {
+            m_stage_history.prepare_next_step(m_yt_eval.size());
+        }
         FP t_eval; // shifted time for evaluating yt
         // compute first column of kt, i.e. kt_0 for each y in yt_eval
         f(m_yt_eval, t, m_kt_values.col(0));
-        if (stage_values) {
-            stage_values->col(0) = m_yt_eval;
+        if (m_record_stages) {
+            m_stage_history.get_next_stage_value(0) = m_yt_eval;
         }
 
         for (Eigen::Index i = 1; i < m_kt_values.cols(); i++) {
             // we first compute k_n1 for each y_j, then k_n2 for each y_j, etc.
             t_eval = t;
             t_eval += m_tab.nodes[i] * dt; // t_eval = t + c_i * h
-            Eigen::Ref<Eigen::VectorX<FP>> y_stage =
-                stage_values ? Eigen::Ref<Eigen::VectorX<FP>>(stage_values->col(i)) : ytp1;
+            // compute the stage value directly in the stage history, if stages are recorded
+            Eigen::Ref<Eigen::VectorX<FP>> y_stage = m_record_stages ? m_stage_history.get_next_stage_value(i) : ytp1;
+            // stage value Y_i = y_n + h * sum_{j < i} a_ij k_j
             y_stage = m_yt_eval;
             for (Eigen::Index j = 0; j < i; j++) {
                 y_stage += (dt * m_tab.matrix(i, j)) * m_kt_values.col(j);
