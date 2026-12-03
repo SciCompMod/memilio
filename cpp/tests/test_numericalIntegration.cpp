@@ -255,11 +255,11 @@ TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
     const double tmax = 2.0;
     const double sol  = (std::sin(tmax) + std::cos(tmax) - std::exp(-tmax)) / 2;
 
-    auto check_order = [&](const mio::Tableau<double>& tab, const mio::TableauFinal<double>& final_tab, int order) {
-        EXPECT_FALSE(final_tab.is_adaptive());
+    auto check_order = [&](const mio::Tableau<double>& tab, int order) {
+        EXPECT_FALSE(tab.is_adaptive());
         std::vector<double> errors;
         for (int num_steps : {20, 40}) {
-            mio::OdeIntegrator<double> integrator(std::make_unique<mio::RKIntegratorCore<double>>(tab, final_tab));
+            mio::OdeIntegrator<double> integrator(std::make_unique<mio::RKIntegratorCore<double>>(tab));
             mio::TimeSeries<double> result(0.0, Eigen::VectorXd::Zero(1));
             double dt = tmax / num_steps;
             integrator.advance(f, tmax, dt, result);
@@ -268,10 +268,10 @@ TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
         }
         EXPECT_NEAR(std::log2(errors[0] / errors[1]), order, 0.25);
     };
-    check_order(mio::Tableau<double>::explicit_euler(), mio::TableauFinal<double>::explicit_euler(), 1);
-    check_order(mio::Tableau<double>::midpoint(), mio::TableauFinal<double>::midpoint(), 2);
-    check_order(mio::Tableau<double>::kutta3(), mio::TableauFinal<double>::kutta3(), 3);
-    check_order(mio::Tableau<double>::classical_rk4(), mio::TableauFinal<double>::classical_rk4(), 4);
+    check_order(mio::Tableau<double>::explicit_euler(), 1);
+    check_order(mio::Tableau<double>::midpoint(), 2);
+    check_order(mio::Tableau<double>::kutta3(), 3);
+    check_order(mio::Tableau<double>::classical_rk4(), 4);
 }
 
 TEST(TestRKIntegratorCore, recordsStagesOfAcceptedSteps)
@@ -305,9 +305,9 @@ TEST(TestRKIntegratorCore, recordsStagesOfAcceptedSteps)
     for (size_t i = 0; i < history.get_num_steps(); ++i) {
         EXPECT_EQ(history.get_time(i), result.get_time(i));
         Eigen::VectorXd y_next = result.get_value(i), k(1);
-        for (Eigen::Index s = 0; s < history.get_num_stages(); ++s) {
+        for (Eigen::Index s = 0; s < history.get_tableau().get_num_stages(); ++s) {
             f(history.get_stage_values(i).col(s), history.get_stage_time(i, s), k);
-            y_next += history.get_step_size(i) * history.get_b()[s] * k;
+            y_next += history.get_step_size(i) * history.get_tableau().weights[s] * k;
         }
         EXPECT_NEAR(y_next[0], result.get_value(i + 1)[0], 1e-14);
     }
