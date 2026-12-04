@@ -515,6 +515,7 @@ public:
             // compute new value for dt
             // converged implies eps/error_estimate >= 1, so dt will be increased for the next step
             // hence !converged implies 0 < eps/error_estimate < 1, strictly decreasing dt
+            // TODO: use the order of the error estimate instead of the number of stages, see Issue #1617
             dt_new = dt * pow((m_eps / m_error_estimate).minCoeff(), (1. / (m_tab.get_num_stages() - 1)));
             // safety factor for more conservative step increases,
             // and to avoid dt_new -> dt for step decreases when |error_estimate - eps| -> 0
