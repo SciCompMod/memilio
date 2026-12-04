@@ -20,7 +20,7 @@
 #include "benchmark/benchmark.h"
 #include "benchmarks/graph_simulation.h"
 #include "memilio/compartments/simulation.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/mobility/metapopulation_mobility_instant.h"
 #include "memilio/io/directories.h"
 #include "ode_secirvvs/model.h"
