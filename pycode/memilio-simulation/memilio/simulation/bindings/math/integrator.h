@@ -22,7 +22,7 @@
 
 #include "memilio/math/integrator.h"
 #include "memilio/math/euler.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/math/stepper_wrapper.h"
 #include <Eigen/Dense>
 #include "pybind_util.h"
@@ -74,12 +74,22 @@ void bind_Integrator_Core(pybind11::module_& m)
         .def("set_abs_tolerance", &RungeKuttaCashKarp54Integrator::set_abs_tolerance, pybind11::arg("tol"))
         .def("set_rel_tolerance", &RungeKuttaCashKarp54Integrator::set_rel_tolerance, pybind11::arg("tol"));
 
+    pymio::bind_class<mio::Tableau<double>, pymio::EnablePickling::Never>(m, "Tableau")
+        .def(pybind11::init<>())
+        .def("is_adaptive", &mio::Tableau<double>::is_adaptive)
+        .def_static("explicit_euler", &mio::Tableau<double>::explicit_euler)
+        .def_static("midpoint", &mio::Tableau<double>::midpoint)
+        .def_static("kutta3", &mio::Tableau<double>::kutta3)
+        .def_static("classical_rk4", &mio::Tableau<double>::classical_rk4);
+
     pymio::bind_class<mio::RKIntegratorCore<double>, pymio::EnablePickling::Never, mio::OdeIntegratorCore<double>,
                       pybind11::smart_holder>(m, "RKIntegratorCore")
         .def(pybind11::init<>())
         .def(pybind11::init<double, double, double, double>(), pybind11::arg("abs_tol") = 1e-10,
              pybind11::arg("rel_tol") = 1e-5, pybind11::arg("dt_min") = std::numeric_limits<double>::min(),
              pybind11::arg("dt_max") = std::numeric_limits<double>::max())
+        .def(pybind11::init<const mio::Tableau<double>&>(), pybind11::arg("tab"))
+        .def("set_tableau", &mio::RKIntegratorCore<double>::set_tableau, pybind11::arg("tab"))
         .def("set_abs_tolerance", &mio::RKIntegratorCore<double>::set_abs_tolerance, pybind11::arg("tol"))
         .def("set_rel_tolerance", &mio::RKIntegratorCore<double>::set_rel_tolerance, pybind11::arg("tol"));
 }

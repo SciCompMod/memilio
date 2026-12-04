@@ -22,7 +22,7 @@
 
 #include "memilio/math/eigen.h"
 #include "memilio/utils/uncertain_value.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/epidemiology/age_group.h"
 #include "memilio/epidemiology/simulation_day.h"
 #include "memilio/epidemiology/uncertain_matrix.h"

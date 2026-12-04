@@ -28,7 +28,7 @@
 #include "ode_secir/parameters_io.h"
 #include "memilio/io/parameters_io.h"
 #include "memilio/data/analyze_result.h"
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/geography/regions.h"
 #include "utils.h"
 

@@ -20,7 +20,7 @@
 #include "benchmarks/integrator_step.h"
 #include "benchmarks/secir_ageres_setups.h"
 
-#include "memilio/math/adapt_rk.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/math/stepper_wrapper.h"
 #include "memilio/io/directories.h"
 
