@@ -44,9 +44,10 @@ namespace mio
  *    ----+-------------------
  *        | b_1    ... b_S
  *        | b^_1   ... b^_S
- * with a strictly lower triangular matrix a. The weights b^ of an embedded solution are optional. If they are given,
- * the difference between both solutions is used to estimate the local error for adaptive step sizing. Otherwise,
- * RKIntegratorCore makes steps of fixed size.
+ * with a strictly lower triangular matrix a, nodes c, and weights b. The embedded weights b^ of an embedded solution
+ * are optional. If they are given, the difference between both solutions is used to estimate the local error for
+ * adaptive step sizing. Otherwise, RKIntegratorCore makes steps of fixed size. The returned solution always corresponds
+ * to the non-embedded weights.
  *
  * The default is the adaptive Runge-Kutta-Fehlberg 4(5) method, where the propagated solution is of fourth order
  * and the embedded solution of fifth order:
@@ -72,7 +73,7 @@ public:
     Eigen::VectorX<FP> embedded_weights; ///< Weights b^ of the embedded solution, empty for fixed-step methods.
 
     /**
-     * @brief Create a tableau from its coefficients, see Tableau.
+     * @brief Create a Butcher tableau from its coefficients, @see Tableau.
      * @param[in] matrix_ Runge-Kutta matrix a.
      * @param[in] nodes_ Nodes c.
      * @param[in] weights_ Weights b of the propagated solution.
@@ -85,6 +86,11 @@ public:
         , weights(std::move(weights_))
         , embedded_weights(std::move(embedded_weights_))
     {
+        assert(matrix.cols() > 0);
+        assert(matrix.cols() == matrix.rows());
+        assert(nodes.size() == matrix.rows());
+        assert(weights.size() == matrix.rows());
+        assert(embedded_weights.size() == matrix.rows() || embedded_weights.size() == 0);
     }
 
     /**
@@ -398,7 +404,8 @@ public:
 
     /**
      * @brief Enable or disable recording the stage values of all accepted steps in the stage history.
-     * By default, recording is disabled. Enabling it clears the stage history.
+     * By default, recording is disabled.
+     * This always clears the stage history.
      * The history grows with every step until it is cleared.
      * @param record Whether stage values are recorded.
      */
@@ -440,7 +447,8 @@ public:
      * @param[in] yt value of y at t, y(t)
      * @param[in,out] t current time
      * @param[in,out] dt current time step size h=dt
-     * @param[out] ytp1 approximated value y(t+1)
+     * @param[out] ytp1 approximated value y(t+dt)
+     * @return true if adaptive step sizing was successful, false otherwise.
      */
     bool step(const DerivFunction<FP>& f, Eigen::Ref<const Eigen::VectorX<FP>> yt, FP& t, FP& dt,
               Eigen::Ref<Eigen::VectorX<FP>> ytp1) const override

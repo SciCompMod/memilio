@@ -248,6 +248,7 @@ TYPED_TEST(TestVerifyNumericalIntegrator, adaptiveStepSizing)
 
 TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
 {
+    // case: integrate known function with two fixed step sizes; expect decreasing error, scaling with method order
     // y' = -y + cos(t), y(0) = 0, has the solution y(t) = (sin(t) + cos(t) - exp(-t)) / 2
     auto f = [](auto&& y, auto&& t, auto&& dydt) {
         dydt[0] = -y[0] + std::cos(t);
@@ -276,6 +277,7 @@ TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
 
 TEST(TestRKIntegratorCore, recordsStagesOfAcceptedSteps)
 {
+    // case: integrate with and without stage history; expect no changes on integration result, and stages reproduce solution 
     auto f = [](auto&& y, auto&& t, auto&& dydt) {
         dydt[0] = std::cos(10 * t) - y[0];
     };
