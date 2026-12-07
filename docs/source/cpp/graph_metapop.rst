@@ -31,10 +31,14 @@ In this approach, the commuters are exchanged twice daily in an instantaneous ma
 The instant mobility approach assumes instant exchange between regions without considering travel times. The length of stay is fixed to half a day.
 Since all regions exchange commuters simultaneously, this scheme offers great properties for parallelization and has fewer constraints on the integration time step compared to more detailed mobility approaches.
 
+While the commuters stay in their destination, their infection states evolve according to the epidemiological situation there.
+If the local simulations integrate with an ``mio::RKIntegratorCore`` that records the stages of its steps, the returning commuters are computed with the stage-aligned Runge-Kutta scheme of Zunker et al. (2027).
+
 For further details, please refer to:
 
 - |Assessment_of_effective_mitigation|
 - |Regional_opening_strategies_with|
+- |Traveler_estimation|
 
 **Detailed mobility approach**
 
@@ -209,7 +213,22 @@ The following steps detail how to configure and execute a graph simulation:
         // graph contains the edges (0, 1, 100) and (1, 0, 100)
 
 
-5. **Initialize and Advance the Mobility Simulation:**
+5. **Choose the integrator of the graph nodes:**
+
+   To compute the returning commuters with the stage-aligned Runge-Kutta scheme, the local simulations have to use an ``mio::RKIntegratorCore`` that records the stages of its steps. By default, it uses the adaptive Runge-Kutta-Fehlberg 4(5) method. Fixed step methods such as the classical fourth order Runge-Kutta method can be set via ``mio::Tableau``.
+
+   .. code-block:: cpp
+
+           for (auto& node : g.nodes()) {
+               auto core = std::make_unique<mio::RKIntegratorCore<ScalarType>>(); // or, e.g., with
+               // (mio::Tableau<ScalarType>::classical_rk4())
+               core->set_stage_recording(true);
+               node.property.get_simulation().set_integrator_core(std::move(core));
+           }
+
+   With other integrators, the commuters are approximated by a single explicit Euler step.
+
+6. **Initialize and Advance the Mobility Simulation:**
 
    With the graph constructed, initialize the simulation with the starting time and time step. Then, advance the simulation until the final time :math:`t_{max}`.
 
@@ -220,7 +239,7 @@ The following steps detail how to configure and execute a graph simulation:
            auto sim = mio::make_mobility_sim(t0, dt, std::move(g));
            sim.advance(tmax);
 
-6. **Access and Display Mobility Results:**
+7. **Access and Display Mobility Results:**
 
    After the simulation, the mobility results can be extracted from a specific edge. In this example, the results for the edge from node 1 to node 0 are printed.
 
