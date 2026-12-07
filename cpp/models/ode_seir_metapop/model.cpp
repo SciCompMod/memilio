@@ -1,7 +1,7 @@
 /* 
 * Copyright (C) 2020-2026 MEmilio
 *
-* Authors: Martin J. Kuehn, Daniel Abele, Rene Schmieding
+* Authors: Carlotta Gerstein
 *
 * Contact: Martin J. Kuehn <Martin.Kuehn@DLR.de>
 *
@@ -17,4 +17,12 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-#include "memilio/math/adapt_rk.h"
+#include "ode_seir_metapop/model.h"
+
+namespace mio
+{
+namespace oseirmetapop
+{
+
+} // namespace oseirmetapop
+} // namespace mio

@@ -28,12 +28,7 @@ from typing import Any, List, TextIO
 
 import sys
 
-if sys.version_info >= (3, 9):
-    # For python 3.9 and newer
-    import importlib.resources as importlib_resources
-else:
-    # For older python versions
-    import importlib_resources
+import importlib.resources as importlib_resources
 from clang.cindex import Config, Cursor, Type
 
 
@@ -48,7 +43,7 @@ def try_set_libclang_path(path: str) -> None:
     """
     # Check if path was set in config. If not, try to get it with cmd.
     if (not path or path == 'LIBCLANG_PATH-NOTFOUND'):
-        clang_cmd = ["clang", '-print-file-name=']
+        clang_cmd = ["clang-18", '-print-file-name=']
         clang_cmd_result = subprocess.check_output(clang_cmd)
         path, dirname = os.path.split(clang_cmd_result)
         while ("llvm" not in str(dirname)):
@@ -88,7 +83,7 @@ def try_get_compilation_database_path(skbuild_path_to_database: str) -> str:
     return dirname
 
 
-def get_base_class(base_type: Type) -> List[Any]:
+def get_base_class(base_type: Type) -> list[Any]:
     """Retrieve the base class.
     Example for base_type: CompartmentalModel.
 
@@ -101,7 +96,7 @@ def get_base_class(base_type: Type) -> List[Any]:
     return result
 
 
-def get_base_class_string(base_type: Type) -> List[Any]:
+def get_base_class_string(base_type: Type) -> list[Any]:
     """Retrieve the spelling of the base class.
     Example for base_type.spelling: CompartmentalModel<mio::Populations<mio::AgeGroup, mio::InfectionState>, Parameters>.
 
