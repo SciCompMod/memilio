@@ -188,16 +188,8 @@ public:
                 !floating_point_equal<FP>(t_last, t_end, 1e-10)) {
                 return false;
             }
-            if constexpr (integrates_flows) {
-                // the stage values are converted with the result at t_begin
-                const auto& result = m_simulation.get_result();
-                const auto first   = result.get_num_time_points() - 1 - static_cast<Eigen::Index>(num_steps);
-                if (first < 0 || !floating_point_equal<FP>(result.get_time(first), t_begin, 1e-10)) {
-                    return false;
-                }
-            }
 
-            const auto& tableau           = history.get_tableau();
+            const auto& tableau          = history.get_tableau();
             const Eigen::Index num_stages = tableau.get_num_stages();
             const auto& model             = m_simulation.get_model();
             const bool use_rates          = compute_stage_rates(history);
@@ -250,7 +242,9 @@ private:
         if constexpr (integrates_flows) {
             const auto& result = m_simulation.get_result();
             const auto first   = result.get_num_time_points() - 1 - static_cast<Eigen::Index>(history.get_num_steps());
-            m_flow_delta       = history.get_stage_values(step).col(stage) - m_simulation.get_flows().get_value(first);
+            // each step of the integrator adds one time point to the result
+            assert(first >= 0 && floating_point_equal<FP>(result.get_time(first), history.get_time(0), 1e-10));
+            m_flow_delta      = history.get_stage_values(step).col(stage) - m_simulation.get_flows().get_value(first);
             m_stage_population.resize(result.get_num_elements());
             m_simulation.get_model().get_derivatives(m_flow_delta, m_stage_population);
             m_stage_population += result.get_value(first);

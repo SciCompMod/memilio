@@ -157,6 +157,10 @@ void check_stage_aligned_node(const typename Sim::Model& model)
 
         Eigen::VectorXd mobile_stage_aligned = mobile;
         ASSERT_TRUE(node.advance_mobile_population(mobile_stage_aligned, t0, t0 + dt));
+        // further mobile populations reuse the transition rates of the stages
+        Eigen::VectorXd mobile_reused_rates = mobile;
+        ASSERT_TRUE(node.advance_mobile_population(mobile_reused_rates, t0, t0 + dt));
+        EXPECT_EQ(mobile_reused_rates, mobile_stage_aligned);
 
         integrate_lagrangian(model, node.get_stage_history(), residents, mobile);
         EXPECT_GT((mobile - total.cwiseProduct(mobile_shares(total.size()))).lpNorm<Eigen::Infinity>(), 1.0);
@@ -164,6 +168,32 @@ void check_stage_aligned_node(const typename Sim::Model& model)
         EXPECT_LT((node.get_last_state() - residents - mobile).cwiseAbs().maxCoeff(), 1e-9);
     }
 }
+
+/// Simulation without an integrator core, which does not provide stages.
+class ConstantSimulation
+{
+public:
+    ConstantSimulation(const Eigen::VectorXd& y0, double t0)
+        : m_result(t0, y0)
+    {
+    }
+    void advance(double t)
+    {
+        const Eigen::VectorXd y = m_result.get_last_value();
+        m_result.add_time_point(t, y);
+    }
+    mio::TimeSeries<double>& get_result()
+    {
+        return m_result;
+    }
+    const mio::TimeSeries<double>& get_result() const
+    {
+        return m_result;
+    }
+
+private:
+    mio::TimeSeries<double> m_result;
+};
 
 } // namespace
 
@@ -203,6 +233,12 @@ TEST(TestStageAlignedMobility, unavailableStages)
     rk_node_no_recording.advance(0.0, 0.5);
     EXPECT_FALSE(rk_node_no_recording.has_stage_history());
     EXPECT_FALSE(rk_node_no_recording.advance_mobile_population(mobile, 0.0, 0.5));
+
+    // simulation without an integrator core
+    mio::SimulationNode<double, ConstantSimulation> constant_node(model.get_initial_values(), 0.0);
+    constant_node.advance(0.0, 0.5);
+    EXPECT_FALSE(constant_node.has_stage_history());
+    EXPECT_FALSE(constant_node.advance_mobile_population(mobile, 0.0, 0.5));
 
     // stages only cover the interval of the last call to advance
     mio::SimulationNode<double, Sim> rk_node(model, 0.0, 0.1);
