@@ -24,6 +24,7 @@
 #include "memilio/mobility/metapopulation_mobility_stochastic.h"
 #include "memilio/compartments/simulation.h"
 #include "memilio/compartments/feedback_simulation.h"
+#include "memilio/math/runge_kutta.h"
 #include "ode_seir/model.h"
 #include "gtest/gtest.h"
 #include "load_test_data.h"
@@ -403,6 +404,85 @@ TEST(TestGraphSimulation, feedbackSimulation)
 
     EXPECT_NEAR(total_pop_before, total_pop_after, 1e-10);
     EXPECT_NEAR(sim.get_graph().nodes()[0].property.get_simulation().get_result().get_last_time(), tmax, 1e-10);
+}
+
+TEST(TestGraphSimulation, feedbackGraphWithoutFeedbackEqualsGraphSimulation)
+{
+    // Without contact reductions, the feedback has no effect, so the FeedbackGraphSimulation has to produce the same
+    // results as the GraphSimulation, including the mobility between the nodes
+    using Model       = mio::oseir::Model<double>;
+    using Simulation  = mio::Simulation<double, Model>;
+    using FeedbackSim = mio::FeedbackSimulation<double, Simulation, mio::oseir::ContactPatterns<double>>;
+
+    const double t0 = 0, tmax = 5, dt = 0.5;
+
+    Model model_a(1);
+    model_a.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Exposed}]  = 100;
+    model_a.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Infected}] = 50;
+    model_a.populations.set_difference_from_total({mio::AgeGroup(0), mio::oseir::InfectionState::Susceptible}, 1000);
+    model_a.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(0.2);
+    model_a.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat()[0].get_baseline().setConstant(5);
+
+    Model model_b = model_a;
+    // second node without infections
+    model_b.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Exposed}]  = 0;
+    model_b.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Infected}] = 0;
+    model_b.populations.set_difference_from_total({mio::AgeGroup(0), mio::oseir::InfectionState::Susceptible}, 2000);
+    const Eigen::VectorXd coeffs_ab = Eigen::VectorXd::Constant(4, 0.1);
+    const Eigen::VectorXd coeffs_ba = Eigen::VectorXd::Constant(4, 0.2);
+
+    for (bool stage_aligned : {false, true}) {
+        SCOPED_TRACE(stage_aligned ? "stage-aligned" : "Euler");
+        auto make_simulation = [&](const Model& model) {
+            Simulation simulation(model, t0);
+            if (stage_aligned) {
+                auto core = std::make_unique<mio::RKIntegratorCore<double>>();
+                core->set_stage_recording(true);
+                simulation.set_integrator_core(std::move(core));
+            }
+            return simulation;
+        };
+
+        mio::Graph<mio::SimulationNode<double, Simulation>, mio::MobilityEdge<double>> graph;
+        graph.add_node(0, make_simulation(model_a));
+        graph.add_node(1, make_simulation(model_b));
+        graph.add_edge(0, 1, coeffs_ab);
+        graph.add_edge(1, 0, coeffs_ba);
+        auto sim = mio::make_mobility_sim<double>(t0, dt, std::move(graph));
+        sim.advance(tmax);
+
+        auto make_feedback_sim = [&](const Model& model) {
+            auto feedback_sim = FeedbackSim(make_simulation(model), {(size_t)mio::oseir::InfectionState::Infected});
+            feedback_sim.get_parameters().get<mio::NominalICUCapacity<double>>() = 1e6;
+            auto& icu_occupancy = feedback_sim.get_parameters().get<mio::ICUOccupancyHistory<double>>();
+            const auto cutoff   = static_cast<int>(feedback_sim.get_parameters().get<mio::GammaCutOff>());
+            for (int t = -cutoff; t <= 0; ++t) {
+                icu_occupancy.add_time_point(t, Eigen::VectorXd::Constant(1, 1));
+            }
+            // no contact reductions, i.e., the feedback has no effect
+            feedback_sim.get_parameters().get<mio::ContactReductionMin<double>>() = {0.0};
+            feedback_sim.get_parameters().get<mio::ContactReductionMax<double>>() = {0.0};
+            return feedback_sim;
+        };
+        mio::Graph<mio::SimulationNode<double, FeedbackSim>, mio::MobilityEdge<double>> feedback_graph;
+        feedback_graph.add_node(0, make_feedback_sim(model_a));
+        feedback_graph.add_node(1, make_feedback_sim(model_b));
+        feedback_graph.add_edge(0, 1, coeffs_ab);
+        feedback_graph.add_edge(1, 0, coeffs_ba);
+        mio::FeedbackGraphSimulation<double, decltype(feedback_graph)> feedback_sim(std::move(feedback_graph), t0, dt);
+        feedback_sim.advance(tmax);
+
+        for (size_t n = 0; n < 2; ++n) {
+            auto& node          = sim.get_graph().nodes()[n].property;
+            auto& feedback_node = feedback_sim.get_graph().nodes()[n].property;
+            EXPECT_EQ(feedback_node.has_stage_history(), stage_aligned);
+            EXPECT_NEAR(feedback_node.get_result().get_last_time(), node.get_result().get_last_time(), 1e-12);
+            EXPECT_LT((feedback_node.get_result().get_last_value() - node.get_result().get_last_value())
+                          .cwiseAbs()
+                          .maxCoeff(),
+                      1e-8);
+        }
+    }
 }
 
 namespace

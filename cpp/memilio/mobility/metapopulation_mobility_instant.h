@@ -120,15 +120,18 @@ public:
      * from t to t + dt.
      * @param[in] t Current time.
      * @param[in] dt Time step to advance.
+     * @param[in] args Further arguments for the advance function of the simulation, e.g., the feedback time step of a
+     * FeedbackSimulation.
      */
-    void advance(FP t, FP dt)
+    template <class... Args>
+    void advance(FP t, FP dt, Args&&... args)
     {
         if constexpr (SupportsStageAlignedMobility<Sim, FP>) {
             if (has_stage_history()) {
                 get_runge_kutta_core().reset_stage_history();
             }
         }
-        m_simulation.advance(t + dt);
+        m_simulation.advance(t + dt, std::forward<Args>(args)...);
         // the cached transition rates are from the previous stages. They are recomputed when required.
         m_stage_rates_computed = false;
         m_last_state           = m_simulation.get_result().get_last_value();
