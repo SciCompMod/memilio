@@ -79,7 +79,7 @@ abm.add_household_group_to_model(model, threePersonHousehold_group)
 
 # Set locations
 
-event = model.add_location(abm.LocationType.SocialEvent)
+event = model.add_location(abm.LocationType.Recreation)
 model.get_location(event).infection_parameters.MaximumContacts = 5
 
 hospital = model.add_location(abm.LocationType.Hospital)
@@ -136,17 +136,17 @@ for person in model.persons:
 for person in model.persons:
     person_id = person.id
 
-    model.assign_location(person_id, event)
-    model.assign_location(person_id, shop)
+    model.assign_location(person_id, event, abm.ActivityType.Recreation)
+    model.assign_location(person_id, shop, abm.ActivityType.BasicsShop)
 
-    model.assign_location(person_id, hospital)
-    model.assign_location(person_id, icu)
+    model.assign_location(person_id, hospital, abm.ActivityType.Hospital)
+    model.assign_location(person_id, icu, abm.ActivityType.ICU)
 
     if person.age == AgeGroup(1):
-        model.assign_location(person_id, school)
+        model.assign_location(person_id, school, abm.ActivityType.School)
 
     if person.age == AgeGroup(2) or person.age == AgeGroup(3):
-        model.assign_location(person_id, work)
+        model.assign_location(person_id, work, abm.ActivityType.Work)
 
 # Vaccinations
 
