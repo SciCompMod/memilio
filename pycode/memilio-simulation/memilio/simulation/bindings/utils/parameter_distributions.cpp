@@ -21,6 +21,7 @@
 #include "memilio/utils/random_number_generator.h"
 #include "pybind_util.h"
 #include "memilio/utils/parameter_distributions.h"
+#include "utils/abstract_parameter_distribution.h"
 
 namespace py = pybind11;
 
@@ -58,6 +59,7 @@ void bind_parameter_distribution_lognormal(py::module_& m, std::string const& na
         .def(py::init<double, double>(), py::arg("log_mean"), py::arg("log_stddev"))
         .def_property_readonly("log_mean", &mio::ParameterDistributionLogNormal::get_log_mean)
         .def_property_readonly("log_standard_dev", &mio::ParameterDistributionLogNormal::get_log_stddev);
+    bind_abstract_parameter_distribution<mio::ParameterDistributionLogNormal>(m, "_Abstract" + std::string(name));
 }
 
 void bind_parameter_distribution_uniform(py::module_& m, std::string const& name)

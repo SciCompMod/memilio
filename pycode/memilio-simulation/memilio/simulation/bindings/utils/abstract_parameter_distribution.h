@@ -39,6 +39,8 @@ void bind_abstract_parameter_distribution(py::module_& m, std::string const& nam
                  return self.get(rng);
              })
         .def("params", &mio::AbstractParameterDistribution::params);
+
+    py::implicitly_convertible<Dist, mio::AbstractParameterDistribution>();
 }
 } // namespace pymio
 
