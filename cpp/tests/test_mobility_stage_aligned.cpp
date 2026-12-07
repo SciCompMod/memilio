@@ -18,6 +18,7 @@
 * limitations under the License.
 */
 
+#include "memilio/compartments/flow_simulation.h"
 #include "memilio/compartments/simulation.h"
 #include "memilio/math/runge_kutta.h"
 #include "memilio/mobility/metapopulation_mobility_instant.h"
@@ -171,6 +172,12 @@ TEST(TestStageAlignedMobility, flowModelMatchesLagrangian)
     check_stage_aligned_node<mio::Simulation<double, mio::oseir::Model<double>>>(make_seir_model(3));
 }
 
+TEST(TestStageAlignedMobility, flowSimulationMatchesLagrangian)
+{
+    // the stage values are accumulated flows, which are converted to the population of the node
+    check_stage_aligned_node<mio::FlowSimulation<double, mio::oseir::Model<double>>>(make_seir_model(3));
+}
+
 TEST(TestStageAlignedMobility, compartmentalModelMatchesLagrangian)
 {
     // model without flows, the right-hand side is evaluated for the mobile population
@@ -208,12 +215,17 @@ TEST(TestStageAlignedMobility, unavailableStages)
     EXPECT_TRUE(rk_node.advance_mobile_population(mobile, 0.5, 1.0));
 }
 
-TEST(TestStageAlignedMobility, graphMatchesLagrangian)
+namespace
 {
-    // Two nodes with daily commuting. The graph simulation with stage-aligned returns is compared to
-    // the Lagrangian formulation, where residents at home and commuters of both nodes are tracked explicitly.
+
+/**
+ * @brief Two nodes with daily commuting. The graph simulation with stage-aligned returns is compared to
+ * the Lagrangian formulation, where residents at home and commuters of both nodes are tracked explicitly.
+ */
+template <class Sim>
+void check_graph_matches_lagrangian()
+{
     using Model = mio::oseir::Model<double>;
-    using Sim   = mio::Simulation<double, Model>;
 
     const double t0 = 0.0, tmax = 3.0, dt_graph = 0.5, dt_node = 0.125;
     const RungeKuttaMethod rk4      = get_methods()[3];
@@ -278,9 +290,21 @@ TEST(TestStageAlignedMobility, graphMatchesLagrangian)
 
     const auto& nodes = sim.get_graph().nodes();
     EXPECT_NEAR(nodes[0].property.get_result().get_last_time(), tmax, 1e-12);
-    EXPECT_LT((nodes[0].property.get_result().get_last_value() - aa).lpNorm<Eigen::Infinity>(), 1e-9);
-    EXPECT_LT((nodes[1].property.get_result().get_last_value() - bb).lpNorm<Eigen::Infinity>(), 1e-9);
+    EXPECT_LT((nodes[0].property.get_result().get_last_value() - aa).cwiseAbs().maxCoeff(), 1e-9);
+    EXPECT_LT((nodes[1].property.get_result().get_last_value() - bb).cwiseAbs().maxCoeff(), 1e-9);
     EXPECT_NEAR(nodes[0].property.get_result().get_last_value().sum() +
                     nodes[1].property.get_result().get_last_value().sum(),
                 model_a.get_initial_values().sum() + model_b.get_initial_values().sum(), 1e-8);
+}
+
+} // namespace
+
+TEST(TestStageAlignedMobility, graphMatchesLagrangian)
+{
+    check_graph_matches_lagrangian<mio::Simulation<double, mio::oseir::Model<double>>>();
+}
+
+TEST(TestStageAlignedMobility, flowGraphMatchesLagrangian)
+{
+    check_graph_matches_lagrangian<mio::FlowSimulation<double, mio::oseir::Model<double>>>();
 }

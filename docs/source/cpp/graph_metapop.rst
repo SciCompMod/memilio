@@ -226,7 +226,7 @@ The following steps detail how to configure and execute a graph simulation:
                node.property.get_simulation().set_integrator_core(std::move(core));
            }
 
-   With other integrators, the commuters are approximated by a single explicit Euler step.
+   This works for nodes with ``mio::Simulation``, ``mio::FlowSimulation`` and ``mio::FeedbackSimulation``. With other integrators, the commuters are approximated by a single explicit Euler step.
 
 6. **Initialize and Advance the Mobility Simulation:**
 

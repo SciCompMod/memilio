@@ -45,9 +45,9 @@ namespace mio
  * https://doi.org/10.1016/j.matcom.2026.08.029).
  *
  * The idea is that the recorded stage values (obtained from integrating the total population) are reused when
- * computing the transition rates of the mobile populations. Therefore, the simulation has to integrate the
- * compartments of the model, and its integrator needs to be accessible to check whether the stages are recorded.
- * FlowSimulation is not supported, since it integrates the accumulated flows.
+ * computing the transition rates of the mobile populations. Therefore, the integrator needs to be accessible to check
+ * whether the stages are recorded. A FlowSimulation integrates the accumulated flows, so its stage values are converted
+ * to the population of the node first.
  * @tparam Sim A type that may or may not be a compartmental model simulation.
  * @tparam FP A floating point type, e.g., double.
  */
@@ -57,7 +57,7 @@ concept SupportsStageAlignedMobility = requires(Sim& sim, const Sim& const_sim) 
     { sim.get_integrator_core() } -> std::convertible_to<OdeIntegratorCore<FP>&>;
     { const_sim.get_integrator_core() } -> std::convertible_to<const OdeIntegratorCore<FP>&>;
     { sim.get_model() } -> std::convertible_to<const typename Sim::Model&>;
-} && !requires(Sim& sim) { sim.get_flows(); };
+};
 
 /**
  * represents the simulation in one node of the graph.
@@ -188,6 +188,14 @@ public:
                 !floating_point_equal<FP>(t_last, t_end, 1e-10)) {
                 return false;
             }
+            if constexpr (integrates_flows) {
+                // the stage values are converted with the result at t_begin
+                const auto& result = m_simulation.get_result();
+                const auto first   = result.get_num_time_points() - 1 - static_cast<Eigen::Index>(num_steps);
+                if (first < 0 || !floating_point_equal<FP>(result.get_time(first), t_begin, 1e-10)) {
+                    return false;
+                }
+            }
 
             const auto& tableau           = history.get_tableau();
             const Eigen::Index num_stages = tableau.get_num_stages();
@@ -210,7 +218,7 @@ public:
                                           m_mobile_stage_derivatives.col(s));
                     }
                     else {
-                        model.eval_right_hand_side(history.get_stage_values(n).col(s), m_mobile_stage_value,
+                        model.eval_right_hand_side(get_stage_population(history, n, s), m_mobile_stage_value,
                                                    history.get_stage_time(n, s), m_mobile_stage_derivatives.col(s));
                     }
                 }
@@ -225,6 +233,34 @@ public:
     }
 
 private:
+    /// @brief Whether the simulation integrates the accumulated flows instead of the compartments
+    static constexpr bool integrates_flows = requires(Sim& sim) { sim.get_flows(); };
+
+    /**
+     * @brief Total population of the node in a recorded stage.
+     * The stage values of a FlowSimulation are accumulated flows. As in FlowSimulation, they are converted to the
+     * population using the result and the flows at the beginning of the last call to advance.
+     * @param[in] history The stage history of the last call to advance.
+     * @param[in] step Index of the step.
+     * @param[in] stage Index of the stage.
+     */
+    Eigen::Ref<const Eigen::VectorX<FP>> get_stage_population(const RungeKuttaStageHistory<FP>& history, size_t step,
+                                                              Eigen::Index stage)
+    {
+        if constexpr (integrates_flows) {
+            const auto& result = m_simulation.get_result();
+            const auto first   = result.get_num_time_points() - 1 - static_cast<Eigen::Index>(history.get_num_steps());
+            m_flow_delta       = history.get_stage_values(step).col(stage) - m_simulation.get_flows().get_value(first);
+            m_stage_population.resize(result.get_num_elements());
+            m_simulation.get_model().get_derivatives(m_flow_delta, m_stage_population);
+            m_stage_population += result.get_value(first);
+            return m_stage_population;
+        }
+        else {
+            return history.get_stage_values(step).col(stage);
+        }
+    }
+
     /**
      * @brief The integrator core of the simulation. Requires that it is an RKIntegratorCore.
      * @{
@@ -258,7 +294,7 @@ private:
                 for (const auto& [source, target] : model.get_flow_source_target_indices()) {
                     m_flow_indices.emplace_back(static_cast<Eigen::Index>(source), static_cast<Eigen::Index>(target));
                 }
-                m_ones = Eigen::VectorX<FP>::Ones(history.get_stage_values(0).rows());
+                m_ones = Eigen::VectorX<FP>::Ones(m_simulation.get_result().get_num_elements());
             }
             const auto num_flows = static_cast<Eigen::Index>(m_flow_indices.size());
 
@@ -269,7 +305,7 @@ private:
                 auto& rates = m_stage_rates[n];
                 rates.setZero(num_flows, num_stages);
                 for (Eigen::Index s = 0; s < num_stages; ++s) {
-                    model.get_flows(history.get_stage_values(n).col(s), m_ones, history.get_stage_time(n, s),
+                    model.get_flows(get_stage_population(history, n, s), m_ones, history.get_stage_time(n, s),
                                     rates.col(s));
                 }
             }
@@ -309,6 +345,8 @@ private:
     Eigen::MatrixX<FP> m_mobile_stage_derivatives; ///< Workspace for the stage derivatives of a mobile population.
     Eigen::VectorX<FP> m_mobile_stage_value; ///< Workspace for a stage value of a mobile population.
     Eigen::VectorX<FP> m_mobile_step_start; ///< Workspace for the value of a mobile population at a step start.
+    Eigen::VectorX<FP> m_flow_delta; ///< Workspace for the flows of a stage relative to t_begin (FlowSimulation).
+    Eigen::VectorX<FP> m_stage_population; ///< Workspace for the population of a stage (FlowSimulation).
 };
 
 /**
