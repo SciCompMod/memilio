@@ -786,7 +786,8 @@ void mio::MobilityEdge<FP>::apply_mobility(FP t, FP dt, SimulationNode<FP, Sim>&
                 calculate_mobility_returns<FP>(m_mobile_population[i], node_to.get_simulation(), *v0, t_departure, dt);
             }
 
-            // fix rare negative compartments (mainly from the auxiliary Euler step) using the largest compartment of the age group
+            // fix rare negative compartments (mainly from the auxiliary Euler step) using the largest compartment
+            // of the age group
             Eigen::VectorX<FP> remaining_after_return =
                 (node_to.get_result().get_last_value() - m_mobile_population[i]).eval();
             for (Eigen::Index j = 0; j < node_to.get_result().get_last_value().size(); ++j) {

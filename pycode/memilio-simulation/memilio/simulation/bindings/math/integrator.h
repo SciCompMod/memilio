@@ -90,6 +90,8 @@ void bind_Integrator_Core(pybind11::module_& m)
              pybind11::arg("dt_max") = std::numeric_limits<double>::max())
         .def(pybind11::init<const mio::Tableau<double>&>(), pybind11::arg("tab"))
         .def("set_tableau", &mio::RKIntegratorCore<double>::set_tableau, pybind11::arg("tab"))
+        .def("set_stage_recording", &mio::RKIntegratorCore<double>::set_stage_recording, pybind11::arg("record"))
+        .def("is_recording_stages", &mio::RKIntegratorCore<double>::is_recording_stages)
         .def("set_abs_tolerance", &mio::RKIntegratorCore<double>::set_abs_tolerance, pybind11::arg("tol"))
         .def("set_rel_tolerance", &mio::RKIntegratorCore<double>::set_rel_tolerance, pybind11::arg("tol"));
 }
