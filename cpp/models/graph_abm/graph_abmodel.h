@@ -28,7 +28,6 @@
 #include "abm/location_id.h"
 #include "memilio/utils/logging.h"
 #include "abm/mobility_rules.h"
-#include "abm/mobility_rules.h"
 #include <cstdint>
 #include <vector>
 

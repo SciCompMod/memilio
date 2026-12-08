@@ -37,6 +37,7 @@
 #include "memilio/utils/logging.h"
 #include "memilio/utils/random_number_generator.h"
 #include "memilio/utils/stl_util.h"
+#include "abm/mobility_rules.h"
 
 #include <bitset>
 #include <cstddef>
@@ -68,12 +69,19 @@ public:
     /**
      * @brief Create a Model.
      * @param[in] num_agegroups The number of AgeGroup%s in the simulated Model. Must be less than MAX_NUM_AGE_GROUPS.
+     * @param[in] mobility_rules The mobility rules used in the Model.
+     * @param[in] id The ID of the Model. Only relevant for Graph-ABM.
      */
-    Model(size_t num_agegroups, int id = 0)
+    Model(size_t num_agegroups,
+          std::vector<MobilityRuleType> mobility_rules =
+              std::vector<MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital, &go_to_icu,
+                                            &go_to_school, &go_to_work, &go_to_shop, &go_to_recreation},
+          int id = 0)
         : parameters(num_agegroups)
         , m_id(id)
         , m_trip_list()
         , m_use_mobility_rules(true)
+        , m_mobility_rules(mobility_rules)
         , m_cemetery_id(add_location(LocationType::Cemetery))
         , m_person_ids_equal_index(true)
     {
