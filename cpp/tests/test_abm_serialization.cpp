@@ -276,7 +276,6 @@ TEST(TestAbmSerialization, Model)
     reference_json["testing_strategy"]["schemes_type"] = Json::Value(Json::arrayValue);
     reference_json["trip_list"]["index"]               = Json::UInt(i++);
     reference_json["trip_list"]["trips"]               = Json::Value(Json::arrayValue);
-    reference_json["use_mobility_rules"]               = Json::Value(false);
 
     test_json_serialization<mio::abm::Model>(reference_json);
 }

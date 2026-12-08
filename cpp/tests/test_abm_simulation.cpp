@@ -188,13 +188,11 @@ TEST(TestSimulation, logInfectionPerLocationTypePerAgeGroup)
 {
     // a Person that becomes Exposed must be counted at the LocationType it was at when it got infected and in its
     // AgeGroup, while a Person that is already Exposed at t0 must not be counted.
-    auto model    = mio::abm::Model(num_age_groups);
-    auto home     = model.add_location(mio::abm::LocationType::Home);
-    auto work     = model.add_location(mio::abm::LocationType::Work);
+    auto model = mio::abm::Model(num_age_groups);
+    auto home  = model.add_location(mio::abm::LocationType::Home);
+    auto work  = model.add_location(mio::abm::LocationType::Work);
     // the Simulation does not have to start at 0
     const auto t0 = mio::abm::TimePoint(0) + mio::abm::days(10);
-    // the Persons only move when we tell them to
-    model.use_mobility_rules(false);
 
     // an Exposed Person at initialization, one that gets infected at Home and one that gets infected at Work
     auto initially_exposed = add_test_person(model, home, mio::abm::ActivityType::Home, age_group_15_to_34,
@@ -214,8 +212,7 @@ TEST(TestSimulation, logInfectionPerLocationTypePerAgeGroup)
         auto& person    = model.get_person(id);
         auto rng_person = mio::abm::PersonalRandomNumberGenerator(model.get_rng(), person);
         person.add_new_infection(mio::abm::Infection(rng_person, mio::abm::VirusVariant::Wildtype, person.get_age(),
-                                                     model.parameters, t_infection,
-                                                     mio::abm::InfectionState::Exposed));
+                                                     model.parameters, t_infection, mio::abm::InfectionState::Exposed));
     }
 
     auto sim = mio::abm::Simulation(t0, std::move(model));
@@ -262,14 +259,14 @@ TEST(TestSimulation, logInfectionStatePerAgeGroup)
     // LogInfectionStatePerAgeGroup counts every Person by AgeGroup and InfectionState
     auto model = mio::abm::Model(num_age_groups);
     model.parameters.get<mio::abm::InfectionRateFromViralShed>()[mio::abm::VirusVariant::Wildtype] = 0.0;
-    auto home  = model.add_location(mio::abm::LocationType::Home);
+    auto home = model.add_location(mio::abm::LocationType::Home);
 
     auto p1 = add_test_person(model, home, mio::abm::ActivityType::Home, age_group_5_to_14,
                               mio::abm::InfectionState::Susceptible);
     auto p2 = add_test_person(model, home, mio::abm::ActivityType::Home, age_group_5_to_14,
                               mio::abm::InfectionState::Susceptible);
-    auto p3 = add_test_person(model, home, mio::abm::ActivityType::Home, age_group_60_to_79,
-                              mio::abm::InfectionState::Dead);
+    auto p3 =
+        add_test_person(model, home, mio::abm::ActivityType::Home, age_group_60_to_79, mio::abm::InfectionState::Dead);
     model.assign_location(p1, home, mio::abm::ActivityType::Home);
     model.assign_location(p2, home, mio::abm::ActivityType::Home);
     model.assign_location(p3, home, mio::abm::ActivityType::Home);

@@ -46,9 +46,8 @@ public:
                      std::vector<Base::MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital,
                                                          &go_to_icu, &go_to_school, &go_to_work, &go_to_shop,
                                                          &go_to_recreation, &go_to_quarantine})
-        : Base(num_agegroups, id)
+        : Base(num_agegroups, mobility_rules, id)
     {
-        Base::m_mobility_rules = mobility_rules;
     }
 
     /**

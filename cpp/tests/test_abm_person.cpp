@@ -105,8 +105,7 @@ TEST_F(TestPerson, setGetAssignedLocation)
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformIntDistribution<size_t>>>>
         mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::Exactly(4)) // 1 draw per get_assigned_location_draw
-        .WillOnce(testing::Return(0)) // LocationId(2)
+        .Times(testing::Exactly(3)) // 1 draw per get_assigned_location_draw except when only one location is assigned
         .WillOnce(testing::Return(1)) // LocationId(4)
         .WillOnce(testing::Return(2)) // LocationId(0)
         .WillOnce(testing::Return(3)); // LocationId(max)

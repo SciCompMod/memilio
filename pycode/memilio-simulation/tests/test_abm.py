@@ -104,7 +104,6 @@ class TestAbm(unittest.TestCase):
             [abm.Trip(abm.PersonId(0), abm.TimePoint(0) + abm.hours(8), social_event_id, abm.ActivityType.Recreation), abm.Trip(abm.PersonId(1), abm.TimePoint(0) + abm.hours(8), work_id, abm.ActivityType.Work)])
 
         model.trip_list = trip_list
-        model.use_mobility_rules = False
         self.assertEqual(model.trip_list.num_trips(), 2)
 
         # vaccination

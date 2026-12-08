@@ -394,16 +394,6 @@ const TripList& Model::get_trip_list() const
     return m_trip_list;
 }
 
-void Model::use_mobility_rules(bool param)
-{
-    m_use_mobility_rules = param;
-}
-
-bool Model::use_mobility_rules() const
-{
-    return m_use_mobility_rules;
-}
-
 TestingStrategy& Model::get_testing_strategy()
 {
     return m_testing_strategy;

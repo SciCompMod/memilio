@@ -187,8 +187,10 @@ TEST_F(TestModel, getSubpopulationCombined)
     EXPECT_EQ(model.get_subpopulation_combined(t, mio::abm::InfectionState::InfectedNoSymptoms), 3);
 
     // A person currently located in another model (e.g. in a graph ABM) is not counted.
-    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34, mio::abm::InfectionState::InfectedNoSymptoms);
-    model.get_person(visitor).set_location( mio::abm::ActivityType::School, mio::abm::LocationType::School, school1, model.get_id() + 1);
+    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34,
+                                   mio::abm::InfectionState::InfectedNoSymptoms);
+    model.get_person(visitor).set_location(mio::abm::ActivityType::School, mio::abm::LocationType::School, school1,
+                                           model.get_id() + 1);
     EXPECT_EQ(model.get_subpopulation_combined_per_location_type(t, mio::abm::InfectionState::InfectedNoSymptoms,
                                                                  mio::abm::LocationType::School),
               2);
@@ -1096,7 +1098,6 @@ TEST_F(TestModel, mobilityTripWithAppliedNPIs)
     mio::abm::Trip trip4(p_no_test.get_id(), t, work_id, mio::abm::ActivityType::Work);
     mio::abm::Trip trip5(p_no_isolation.get_id(), t, work_id, mio::abm::ActivityType::Work);
     trip_list.add_trips({trip1, trip2, trip3, trip4, trip5});
-    model.use_mobility_rules(false);
     model.evolve(t, dt);
 
     // The complied person is allowed to be at work and wear the required mask

@@ -133,8 +133,11 @@ std::pair<LocationId, int> Person::get_assigned_location(ActivityType activity_t
                                                          PersonalRandomNumberGenerator& rng) const
 {
     assert(has_assigned_location(activity_type) && "Person has no assigned Location of the given ActivityType.");
-    size_t index = UniformIntDistribution<size_t>::get_instance()(
-        rng, size_t(0), m_assigned_locations[static_cast<uint32_t>(activity_type)].size() - 1);
+    size_t index = 0;
+    if (m_assigned_locations[static_cast<uint32_t>(activity_type)].size() > 1) {
+        index = UniformIntDistribution<size_t>::get_instance()(
+            rng, size_t(0), m_assigned_locations[static_cast<uint32_t>(activity_type)].size() - 1);
+    }
     return {m_assigned_locations[static_cast<uint32_t>(activity_type)][index],
             m_assigned_location_model_ids[static_cast<uint32_t>(activity_type)][index]};
 }
