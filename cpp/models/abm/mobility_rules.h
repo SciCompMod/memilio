@@ -74,6 +74,18 @@ ActivityType go_to_work(PersonalRandomNumberGenerator& rng, const Person& person
                         const Parameters& params);
 
 /**
+ * @brief Small children go to daycare in the morning and return later in the day.
+ */
+ActivityType go_to_daycare(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint t, TimeSpan dt,
+                           const Parameters& params);
+
+/**
+ * @brief University students go to university in the morning and return later in the day.
+ */
+ActivityType go_to_university(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint t, TimeSpan dt,
+                              const Parameters& params);
+
+/**
  * @brief Person%s who are in quarantine should go home.
  */
 ActivityType go_to_quarantine(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint /*t*/,

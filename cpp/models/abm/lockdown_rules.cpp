@@ -36,7 +36,7 @@ void set_home_office(TimePoint t_begin, ScalarType p, Parameters& params)
 void set_school_closure(TimePoint t_begin, ScalarType p, Parameters& params)
 {
     auto damping1 = Eigen::VectorX<ScalarType>::Constant(1, p);
-    params.get<SchoolRatio>().add_damping(damping1, SimulationTime<ScalarType>(t_begin.days()));
+    params.get<EducationRatio>().add_damping(damping1, SimulationTime<ScalarType>(t_begin.days()));
 }
 
 void close_social_events(TimePoint t_begin, ScalarType p, Parameters& params)

@@ -208,7 +208,7 @@ TEST(TestGraphABM, mask_compliance)
     auto& p2   = model.get_person(p_id2);
     p1.set_assigned_location(mio::abm::ActivityType::Work, work.get_id(), work.get_model_id());
     p1.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
-    p2.set_assigned_location(mio::abm::ActivityType::School, school.get_id(), school.get_model_id());
+    p2.set_assigned_location(mio::abm::ActivityType::Education, school.get_id(), school.get_model_id());
     p2.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
     //person is not compliant with mask
     p1.set_compliance(mio::abm::InterventionType::Mask, 0.0);
@@ -217,7 +217,7 @@ TEST(TestGraphABM, mask_compliance)
     //add trips for p2
     mio::abm::TripList& trips = model.get_trip_list();
     mio::abm::Trip trip1(p2.get_id(), mio::abm::TimePoint(0) + mio::abm::hours(8), school_id,
-                         mio::abm::ActivityType::School, model.get_id(), mio::abm::TransportMode::Unknown, {});
+                         mio::abm::ActivityType::Education, model.get_id(), mio::abm::TransportMode::Unknown, {});
 
     trips.add_trips({trip1});
 

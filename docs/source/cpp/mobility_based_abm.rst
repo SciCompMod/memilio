@@ -123,7 +123,7 @@ level of the susceptible person.
 Mobility phase
 ~~~~~~~~~~~~~~
 
-During the mobility phase, each person may change their location. A person can move between its assigned locations according to different activity types that can but not have to match the location type. For instance, a location of ``LocationType::School`` can be assigned to students with ``ActivityType::School`` but also to teachers using ``ActivityType::Work``.
+During the mobility phase, each person may change their location. A person can move between its assigned locations according to different activity types that can but not have to match the location type. For instance, a location of ``LocationType::School`` can be assigned to students with ``ActivityType::Education`` but also to teachers using ``ActivityType::Work``.
 
 The available location and activity types defined in `location_type.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/location_type.h>`_ and `activity_type.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/activity_type.h>`_ , respectively, are:
 

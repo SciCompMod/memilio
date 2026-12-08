@@ -34,15 +34,15 @@ TEST(TestSimulation, advance_random)
     auto model     = mio::abm::Model(num_age_groups);
     auto location1 = model.add_location(mio::abm::LocationType::School);
     auto location2 = model.add_location(mio::abm::LocationType::School);
-    auto p1        = model.add_person(location1, age_group_5_to_14, mio::abm::ActivityType::School);
-    auto p2        = model.add_person(location1, age_group_5_to_14, mio::abm::ActivityType::School);
-    auto p3        = model.add_person(location2, age_group_5_to_14, mio::abm::ActivityType::School);
-    auto p4        = model.add_person(location2, age_group_5_to_14, mio::abm::ActivityType::School);
+    auto p1        = model.add_person(location1, age_group_5_to_14, mio::abm::ActivityType::Education);
+    auto p2        = model.add_person(location1, age_group_5_to_14, mio::abm::ActivityType::Education);
+    auto p3        = model.add_person(location2, age_group_5_to_14, mio::abm::ActivityType::Education);
+    auto p4        = model.add_person(location2, age_group_5_to_14, mio::abm::ActivityType::Education);
 
-    model.assign_location(p1, location1, mio::abm::ActivityType::School);
-    model.assign_location(p2, location1, mio::abm::ActivityType::School);
-    model.assign_location(p3, location2, mio::abm::ActivityType::School);
-    model.assign_location(p4, location2, mio::abm::ActivityType::School);
+    model.assign_location(p1, location1, mio::abm::ActivityType::Education);
+    model.assign_location(p2, location1, mio::abm::ActivityType::Education);
+    model.assign_location(p3, location2, mio::abm::ActivityType::Education);
+    model.assign_location(p4, location2, mio::abm::ActivityType::Education);
 
     auto sim = mio::abm::Simulation(mio::abm::TimePoint(0), std::move(model));
 
@@ -93,7 +93,7 @@ TEST(TestSimulation, advanceWithCommonHistory)
     model.assign_location(person1, home_id, mio::abm::ActivityType::Home);
     model.assign_location(person2, home_id, mio::abm::ActivityType::Home);
     model.assign_location(person3, home_id, mio::abm::ActivityType::Home);
-    model.assign_location(person1, school_id, mio::abm::ActivityType::School);
+    model.assign_location(person1, school_id, mio::abm::ActivityType::Education);
     model.assign_location(person2, work_id, mio::abm::ActivityType::Work);
     model.assign_location(person2, icu_id, mio::abm::ActivityType::ICU);
     model.assign_location(person2, hospital_id, mio::abm::ActivityType::Hospital);

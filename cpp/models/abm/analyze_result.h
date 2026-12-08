@@ -211,11 +211,11 @@ std::vector<Model> ensemble_params_percentile(const std::vector<std::vector<Mode
                 return result;
             });
             param_percentile(node, [age_group](auto&& model) -> auto& {
-                static auto result = model.parameters.template get<GotoSchoolTimeMinimum>()[{age_group}].hours();
+                static auto result = model.parameters.template get<GotoEducationTimeMinimum>()[{age_group}].hours();
                 return result;
             });
             param_percentile(node, [age_group](auto&& model) -> auto& {
-                static auto result = model.parameters.template get<GotoSchoolTimeMaximum>()[{age_group}].hours();
+                static auto result = model.parameters.template get<GotoEducationTimeMaximum>()[{age_group}].hours();
                 return result;
             });
         }

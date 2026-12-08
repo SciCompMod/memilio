@@ -71,7 +71,7 @@ PYBIND11_MODULE(_simulation_abm, m)
 
     pymio::iterable_enum<mio::abm::ActivityType>(m, "ActivityType")
         .value("Home", mio::abm::ActivityType::Home)
-        .value("School", mio::abm::ActivityType::School)
+        .value("Education", mio::abm::ActivityType::Education)
         .value("Work", mio::abm::ActivityType::Work)
         .value("Recreation", mio::abm::ActivityType::Recreation)
         .value("BasicsShop", mio::abm::ActivityType::BasicsShop)
