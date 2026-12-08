@@ -274,6 +274,36 @@ TEST_F(TestModel, mobilityWithMissingAssignedLocations)
 }
 
 /**
+ * @brief Test that person doesn't move when no mobility rules are passed to the model.
+ */
+TEST_F(TestModel, noMobilityRules)
+{
+    auto t          = mio::abm::TimePoint(0);
+    auto dt         = mio::abm::hours(1);
+    auto model      = mio::abm::Model(num_age_groups, std::vector<mio::abm::Model::MobilityRuleType>{});
+    model.get_rng() = this->get_rng();
+
+    auto home_id       = model.add_location(mio::abm::LocationType::Home);
+    auto work_id       = model.add_location(mio::abm::LocationType::Work);
+    auto shop_id       = model.add_location(mio::abm::LocationType::BasicsShop);
+    auto recreation_id = model.add_location(mio::abm::LocationType::Recreation);
+
+    // Adult with a home, workplace, shop and recreation location.
+    auto id = add_test_person(model, home_id, mio::abm::ActivityType::Home, age_group_35_to_59);
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::BasicsShop, shop_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Recreation, recreation_id, model.get_id());
+
+    // Simulate a full weekday, during which the mobility rules request Work, School, BasicsShop and Recreation.
+    for (int hour = 0; hour < 24; ++hour) {
+        model.evolve(t, dt);
+        EXPECT_EQ(model.get_person(id).get_location(), home_id);
+        t += dt;
+    }
+}
+
+/**
  * @brief Test the exposure contribution normalization in the Model class.
  */
 TEST_F(TestModel, exposureContributionNormalization)
