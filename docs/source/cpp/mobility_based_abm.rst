@@ -20,7 +20,7 @@ The model is implemented in multiple classes. Source and header files are locate
 The core classes and their locations are:
 
 - ``Simulation`` (`simulation.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/simulation.h>`_): Runs the simulation and stores results. The model is evolved in discrete time steps of the same size which can be chosen by the user.
-- ``Model`` (`model.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/model.h>`_): Collection of all persons, locations and used parameters. Is initialized with the number of age groups that are considered. It also holds information about the testing strategy of the simulation and holds the rules for the mobility phase.
+- ``Model`` (`model.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/model.h>`_): Collection of all persons, locations and used parameters. Is initialized with the number of age groups that are considered. It also holds information about the testing strategy of the simulation and holds the rules for the mobility phase. The rules for the mobility phase are input to the model. Preimplemented mobility rules can be found in `cpp/models/abm/mobility_rules.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/mobility_rules.h>`_.
 - ``Model Functions`` (`model_functions.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/model_functions.h>`_): A collection of model functions that mostly cover interaction of agents at locations. These functions are called in the model evolve function.
 - ``Parameters`` (`parameters.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/parameters.h>`_): Collection of all parameters used in the model.
 - ``Location`` (`location.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/location.h>`_): Represents places in the model where people meet and interact, e.g. home, school, work, social event sites. Along their type, locations contain an ID and a geographical location (longitude and latitude). A location can be split into cells to model parts of a location, like classrooms in a school. Some infection parameters are location-specific and can be set per location. Mandatory masks can be activated to simulate a mask obligation intervention.
@@ -128,7 +128,9 @@ During the mobility phase, each person may change their location. A person can m
 The available location and activity types defined in `location_type.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/location_type.h>`_ and `activity_type.h <https://github.com/SciCompMod/memilio/blob/main/cpp/models/abm/activity_type.h>`_ , respectively, are:
 
    * **Home**: Home location of a person
+   * **Daycare**: Daycare location for children like kindergarden or preschool
    * **School**: School location
+   * **University**: University location
    * **Work**: Workplace
    * **SocialEvent**: Locations for social gatherings (e.g., parties, events)
    * **BasicsShop**: Basic shop for essential goods (e.g., grocery store)
@@ -155,12 +157,14 @@ You can restrict some mobility rules by allowing only a proportion of people to 
 
    More severe cases of infection take precedence over less severe cases, meaning for example that a critically infected person goes to the ICU, and does not stay in quarantine at home.
 
-2. **Optional mobility**: This mobility is not based on the infection state of the person. For example, a person can go to a social event or a shop.
-While the first category is mandatory, the second category is optional and can be restricted by the user. This allows for modeling different scenarios, such as lockdowns or social distancing measures, or the exclusive usage of trips.
-The optional mobility rules consist of:
+2. **Further mobility**: This mobility is not based on the infection state of the person. For example, a person can go to a social event or a shop.
+Mobility rules are input to the model. This allows for modeling different scenarios, such as lockdowns or social distancing measures, or the exclusive usage of trips.
+The non-infection-based mobility rules consist of:
 
    * Going to work at work hours
-   * Going to school at school hours
+   * Going to daycare at daycare hours
+   * Going to school at educational hours
+   * Going to university at educational hours
    * Going to a social event in the evening or on weekends
    * Going to a shop randomly during the day (except Sunday)
 
