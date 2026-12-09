@@ -66,16 +66,16 @@ public:
         assert(Base::get_flows().get_num_time_points() == Base::get_result().get_num_time_points());
         // The offset only depends on the last available time point in m_result, which does not change during
         // integration. This includes external changes to the last values of m_result (e.g. by applying mobility).
-        Base::update_population_offset();
-        const auto result = Base::advance(
-            [this](auto&& flows, auto&& t, auto&& dflows_dt) {
+        const auto& pop_offset = Base::update_population_offset();
+        const auto result      = Base::advance(
+            [this, &pop_offset](auto&& flows, auto&& t, auto&& dflows_dt) {
                 const auto& model = this->get_model();
                 // compute current population
                 //   flows contains the accumulated outflows of each compartment for each target compartment at time t.
                 //   Using that the ODEs are linear expressions of the flows, the population is given by applying
                 //   get_derivatives to flows and adding a constant offset.
                 model.get_derivatives(flows, m_pop); // note: overwrites values in pop
-                m_pop += Base::get_population_offset();
+                m_pop += pop_offset;
                 // compute the current change in flows with respect to the current population
                 dflows_dt.setZero();
                 model.get_flows(m_pop, m_pop, t, dflows_dt); // this result is used by the integrator

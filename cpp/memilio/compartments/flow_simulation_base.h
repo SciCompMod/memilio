@@ -89,20 +89,14 @@ protected:
      * FlowModel::get_derivatives), and last time point t_l. This function computes the offset 
      * c = y(t_l) - D F(t_l). Using t_l instead of t0 includes external changes to the last value of the
      * population result, e.g. by applying mobility.
+     * @return The updated offset c
      */
-    void update_population_offset()
+    const Eigen::VectorX<FP>& update_population_offset()
     {
         const auto& result         = this->get_result();
         const Eigen::Index last_tp = result.get_num_time_points() - 1;
         this->get_model().get_derivatives(get_flows().get_value(last_tp), m_population_offset);
         m_population_offset = result.get_value(last_tp) - m_population_offset;
-    }
-
-    /**
-     * @brief Returns the offset c such that the population is given by D F(t) + c (see update_population_offset).
-     */
-    const Eigen::VectorX<FP>& get_population_offset() const
-    {
         return m_population_offset;
     }
 
@@ -118,13 +112,13 @@ protected:
         const auto& model = this->get_model();
         auto& result      = this->get_result();
         // take the last time point as base result (instead of the initial results), so that we use external changes
-        update_population_offset();
+        const auto& pop_offset = update_population_offset();
         result.reserve(flows.get_num_time_points());
         // calculate new time points
         for (Eigen::Index i = result.get_num_time_points(); i < flows.get_num_time_points(); i++) {
             result.add_time_point(flows.get_time(i));
             model.get_derivatives(flows.get_value(i), result.get_value(i));
-            result.get_value(i) += m_population_offset;
+            result.get_value(i) += pop_offset;
         }
     }
 
