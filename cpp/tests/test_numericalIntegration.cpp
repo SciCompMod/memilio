@@ -55,7 +55,7 @@ protected:
 
     void TearDown() override
     {
-        llo.release();
+        llo.reset();
     }
 
 public:
