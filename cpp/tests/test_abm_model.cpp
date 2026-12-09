@@ -882,6 +882,9 @@ TEST_F(TestModel, checkParameterConstraints)
     params.get<mio::abm::GotoEducationTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(30);
     EXPECT_TRUE(params.check_constraints());
     params.get<mio::abm::GotoEducationTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(6);
+    params.get<mio::abm::UniversityProportion>()[age_group_0_to_4]     = -0.2;
+    EXPECT_TRUE(params.check_constraints());
+    params.get<mio::abm::UniversityProportion>()[age_group_0_to_4] = 0.1;
 
     params.get<mio::abm::InfectionRateFromViralShed>()[mio::abm::VirusVariant::Wildtype] = -0.1;
     EXPECT_TRUE(params.check_constraints());

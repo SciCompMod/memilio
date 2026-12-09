@@ -264,3 +264,29 @@ TEST(TestGraphABM, test_get_person)
         EXPECT_EQ(p2.get_age(), mio::AgeGroup(1));
     }
 }
+
+TEST(TestGraphABM, mobilityWithMissingAssignedLocations)
+{
+    auto t  = mio::abm::TimePoint(0);
+    auto dt = mio::abm::hours(1);
+    auto model =
+        mio::abm::GraphABModel(size_t(1), 0, std::vector<mio::abm::Model::MobilityRuleType>{&mio::abm::go_to_work});
+
+    auto home_id = model.add_location(mio::abm::LocationType::Home);
+    model.add_location(mio::abm::LocationType::Work);
+
+    // Adult with a home but no workplace
+    std::vector<mio::abm::PersonId> home_only;
+    auto pid = model.add_person(home_id, mio::AgeGroup(0), mio::abm::ActivityType::Home);
+    model.get_person(pid).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+
+    EXPECT_FALSE(model.get_person(pid).has_assigned_location(mio::abm::ActivityType::Work));
+    EXPECT_TRUE(model.get_person(pid).has_assigned_location(mio::abm::ActivityType::Home));
+
+    // Simulate a full weekday, during which the mobility rule requests Work
+    for (int hour = 0; hour < 24; ++hour) {
+        model.evolve(t, dt);
+        EXPECT_EQ(model.get_person(pid).get_location(), home_id);
+        t += dt;
+    }
+}
