@@ -28,7 +28,6 @@
 #include "abm/location_id.h"
 #include "memilio/utils/logging.h"
 #include "abm/mobility_rules.h"
-#include "abm/mobility_rules.h"
 #include <cstdint>
 #include <vector>
 
@@ -47,9 +46,8 @@ public:
                      std::vector<Base::MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital,
                                                          &go_to_icu, &go_to_school, &go_to_work, &go_to_shop,
                                                          &go_to_recreation, &go_to_quarantine})
-        : Base(num_agegroups, id)
+        : Base(num_agegroups, mobility_rules, id)
     {
-        Base::m_mobility_rules = mobility_rules;
     }
 
     /**
@@ -97,7 +95,11 @@ private:
                 auto try_mobility_rule = [&](auto rule) -> bool {
                     //run mobility rule and check if change of location can actually happen
                     auto target_type = rule(personal_rng, person, t, dt, parameters);
-                    auto target      = person.get_assigned_location(target_type, personal_rng);
+                    // the Person cannot move if they have no assigned Location for the target activity, e.g. no workplace
+                    if (!person.has_assigned_location(target_type)) {
+                        return false;
+                    }
+                    auto target = person.get_assigned_location(target_type, personal_rng);
                     if (target.second == Base::m_id) {
                         const Location& target_location   = Base::get_location(target.first);
                         const LocationId current_location = person.get_location();

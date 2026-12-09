@@ -39,7 +39,7 @@ ActivityType random_mobility(PersonalRandomNumberGenerator& rng, const Person& p
     if (t < params.get<LockdownDate>()) {
         return random_transition(rng, current_loc, dt,
                                  {make_transition(ActivityType::Work), make_transition(ActivityType::Home),
-                                  make_transition(ActivityType::School), make_transition(ActivityType::Recreation),
+                                  make_transition(ActivityType::Education), make_transition(ActivityType::Recreation),
                                   make_transition(ActivityType::BasicsShop)});
     }
     return current_loc;
@@ -51,14 +51,14 @@ ActivityType go_to_school(PersonalRandomNumberGenerator& /*rng*/, const Person& 
     auto current_loc = person.get_activity_type();
 
     if (current_loc == ActivityType::Home && t < params.get<LockdownDate>() && t.day_of_week() < 5 &&
-        person.get_go_to_school_time(params) >= t.time_since_midnight() &&
-        person.get_go_to_school_time(params) < t.time_since_midnight() + dt &&
-        params.get<AgeGroupGotoSchool>()[person.get_age()] && person.goes_to_school(t, params) &&
+        person.get_go_to_education_time(params) >= t.time_since_midnight() &&
+        person.get_go_to_education_time(params) < t.time_since_midnight() + dt &&
+        params.get<AgeGroupGotoSchool>()[person.get_age()] && person.goes_to_education(t, params) &&
         !person.is_in_quarantine(t, params)) {
-        return ActivityType::School;
+        return ActivityType::Education;
     }
     //return home
-    if (current_loc == ActivityType::School && t.hour_of_day() >= 15) {
+    if (current_loc == ActivityType::Education && t.hour_of_day() >= 15) {
         return ActivityType::Home;
     }
     return current_loc;
@@ -78,6 +78,45 @@ ActivityType go_to_work(PersonalRandomNumberGenerator& /*rng*/, const Person& pe
     }
     //return home
     if (current_loc == ActivityType::Work && t.hour_of_day() >= 17) {
+        return ActivityType::Home;
+    }
+    return current_loc;
+}
+
+ActivityType go_to_daycare(PersonalRandomNumberGenerator& /*rng*/, const Person& person, TimePoint t, TimeSpan dt,
+                           const Parameters& params)
+{
+    auto current_loc = person.get_activity_type();
+
+    // Daycare time ist the same as school and university time
+    if (current_loc == ActivityType::Home && t < params.get<LockdownDate>() && t.day_of_week() < 5 &&
+        person.get_go_to_education_time(params) >= t.time_since_midnight() &&
+        person.get_go_to_education_time(params) < t.time_since_midnight() + dt &&
+        params.get<AgeGroupGotoDaycare>()[person.get_age()] && person.goes_to_education(t, params) &&
+        !person.is_in_quarantine(t, params)) {
+        return ActivityType::Education;
+    }
+    //return home
+    if (current_loc == ActivityType::Education && t.hour_of_day() >= 15) {
+        return ActivityType::Home;
+    }
+    return current_loc;
+}
+
+ActivityType go_to_university(PersonalRandomNumberGenerator& /*rng*/, const Person& person, TimePoint t, TimeSpan dt,
+                              const Parameters& params)
+{
+    auto current_loc = person.get_activity_type();
+
+    if (current_loc == ActivityType::Home && t < params.get<LockdownDate>() && t.day_of_week() < 5 &&
+        person.goes_to_university(params) && person.get_go_to_education_time(params) >= t.time_since_midnight() &&
+        person.get_go_to_education_time(params) < t.time_since_midnight() + dt &&
+        params.get<AgeGroupGotoUniversity>()[person.get_age()] && person.goes_to_education(t, params) &&
+        !person.is_in_quarantine(t, params)) {
+        return ActivityType::Education;
+    }
+    //return home
+    if (current_loc == ActivityType::Education && t.hour_of_day() >= 16) {
         return ActivityType::Home;
     }
     return current_loc;

@@ -107,7 +107,7 @@ TEST_F(TestMobilityRules, student_goes_to_school)
     params.get<mio::abm::AgeGroupGotoWork>()[age_group_35_to_59] = true;
 
     // Test that child goes to school
-    EXPECT_EQ(mio::abm::go_to_school(child_rng, p_child, t_morning, dt, params), mio::abm::ActivityType::School);
+    EXPECT_EQ(mio::abm::go_to_school(child_rng, p_child, t_morning, dt, params), mio::abm::ActivityType::Education);
     // Test that adult does not go to school
     EXPECT_EQ(mio::abm::go_to_school(adult_rng, p_adult, t_morning, dt, params), mio::abm::ActivityType::Home);
     // Test that child goes back home after school
@@ -121,7 +121,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
 {
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(9))
         // Mocking the random values will define at what time the student should go to school, i.e:
         // random is in [0,1/3] -> goes to school at 6
         // random is in [1/3,2/3] -> goes to school at 7
@@ -130,6 +130,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
+        .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.8))
         .WillOnce(testing::Return(0.8))
         .WillOnce(testing::Return(0.8))
@@ -162,7 +163,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
     // Mock randomness ensures children leave home at various school start times.
     EXPECT_EQ(
         mio::abm::go_to_school(rng_child_goes_to_school_at_6, p_child_goes_to_school_at_6, t_morning_6, dt, params),
-        mio::abm::ActivityType::School);
+        mio::abm::ActivityType::Education);
     EXPECT_EQ(
         mio::abm::go_to_school(rng_child_goes_to_school_at_6, p_child_goes_to_school_at_6, t_morning_8, dt, params),
         mio::abm::ActivityType::Home);
@@ -171,7 +172,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
         mio::abm::ActivityType::Home);
     EXPECT_EQ(
         mio::abm::go_to_school(rng_child_goes_to_school_at_8, p_child_goes_to_school_at_8, t_morning_8, dt, params),
-        mio::abm::ActivityType::School);
+        mio::abm::ActivityType::Education);
 }
 
 /**
@@ -183,7 +184,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
 {
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(9))
         //Mocking the random values will define at what time the student should go to school, i.e:
         // random is in [0,1/6] -> goes to school at 6
         // random is in [1/6,2/6] -> goes to school at 6:30
@@ -191,6 +192,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
         // random is in [3/6,4/6] -> goes to school at 7:30
         // random is in [4/6,5/6] -> goes to school at 8:00
         // random is in [5/6,6/6] -> goes to school at 8:30
+        .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
@@ -231,7 +233,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
     // Check that the first student goes to school at 6:00 AM
     EXPECT_EQ(
         mio::abm::go_to_school(rng_child_goes_to_school_at_6, p_child_goes_to_school_at_6, t_morning_6, dt, params),
-        mio::abm::ActivityType::School);
+        mio::abm::ActivityType::Education);
     EXPECT_EQ(
         mio::abm::go_to_school(rng_child_goes_to_school_at_6, p_child_goes_to_school_at_6, t_morning_8_30, dt, params),
         mio::abm::ActivityType::Home);
@@ -241,7 +243,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
               mio::abm::ActivityType::Home);
     EXPECT_EQ(mio::abm::go_to_school(rng_child_goes_to_school_at_8_30, p_child_goes_to_school_at_8_30, t_morning_8_30,
                                      dt, params),
-              mio::abm::ActivityType::School);
+              mio::abm::ActivityType::Education);
 }
 /**
  * @brief Test return home from school.
@@ -249,8 +251,8 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
 TEST_F(TestMobilityRules, school_return)
 {
     mio::abm::Location school(mio::abm::LocationType::School, 0, num_age_groups);
-    auto p_child = mio::abm::Person(this->get_rng(), school.get_type(), mio::abm::ActivityType::School, school.get_id(),
-                                    school.get_model_id(), age_group_5_to_14);
+    auto p_child   = mio::abm::Person(this->get_rng(), school.get_type(), mio::abm::ActivityType::Education,
+                                      school.get_id(), school.get_model_id(), age_group_5_to_14);
     auto rng_child = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_child);
 
     // Simulate a time point after school hours
@@ -259,6 +261,121 @@ TEST_F(TestMobilityRules, school_return)
 
     // Ensure that the child returns home after school is over
     EXPECT_EQ(mio::abm::go_to_school(rng_child, p_child, t, dt, mio::abm::Parameters(num_age_groups)),
+              mio::abm::ActivityType::Home);
+}
+
+/**
+ * @brief Test daycare transitions.
+ */
+TEST_F(TestMobilityRules, child_goes_to_daycare)
+{
+    ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
+    EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
+        .Times(testing::AtLeast(8))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillRepeatedly(testing::Return(1.0));
+
+    mio::abm::Location home(mio::abm::LocationType::Home, 0, num_age_groups);
+    auto p_child = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
+                                    home.get_model_id(), age_group_0_to_4);
+    auto p_adult = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
+                                    home.get_model_id(), age_group_15_to_34);
+
+    auto t_morning              = mio::abm::TimePoint(0) + mio::abm::hours(7);
+    auto t_weekend              = mio::abm::TimePoint(0) + mio::abm::days(5) + mio::abm::hours(7);
+    auto dt                     = mio::abm::hours(1);
+    mio::abm::Parameters params = mio::abm::Parameters(num_age_groups);
+    auto child_rng              = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_child);
+    auto adult_rng              = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_adult);
+    // Set go to daycare age group
+    params.get<mio::abm::AgeGroupGotoDaycare>()                   = false;
+    params.get<mio::abm::AgeGroupGotoDaycare>()[age_group_0_to_4] = true;
+    // Set work age group
+    params.get<mio::abm::AgeGroupGotoWork>()                     = false;
+    params.get<mio::abm::AgeGroupGotoWork>()[age_group_15_to_34] = true;
+    params.get<mio::abm::AgeGroupGotoWork>()[age_group_35_to_59] = true;
+
+    // Test that child goes to daycare
+    EXPECT_EQ(mio::abm::go_to_daycare(child_rng, p_child, t_morning, dt, params), mio::abm::ActivityType::Education);
+    // Test that adult does not go to daycare
+    EXPECT_EQ(mio::abm::go_to_daycare(adult_rng, p_adult, t_morning, dt, params), mio::abm::ActivityType::Home);
+    // Test that child goes back home after daycare
+    EXPECT_EQ(mio::abm::go_to_daycare(child_rng, p_child, t_weekend, dt, params), mio::abm::ActivityType::Home);
+}
+
+/**
+ * @brief Test return home from daycare.
+ */
+TEST_F(TestMobilityRules, daycare_return)
+{
+    mio::abm::Location daycare(mio::abm::LocationType::Daycare, 0, num_age_groups);
+    auto p_child   = mio::abm::Person(this->get_rng(), daycare.get_type(), mio::abm::ActivityType::Education,
+                                      daycare.get_id(), daycare.get_model_id(), age_group_0_to_4);
+    auto rng_child = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_child);
+
+    // Simulate a time point after daycare hours
+    auto t  = mio::abm::TimePoint(0) + mio::abm::hours(15);
+    auto dt = mio::abm::hours(1);
+
+    // Ensure that the child returns home after daycare is over
+    EXPECT_EQ(mio::abm::go_to_daycare(rng_child, p_child, t, dt, mio::abm::Parameters(num_age_groups)),
+              mio::abm::ActivityType::Home);
+}
+
+/**
+ * @brief Test university transitions.
+ */
+TEST_F(TestMobilityRules, student_goes_to_university)
+{
+    ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
+    EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
+        .Times(testing::AtLeast(5))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.4))
+        .WillRepeatedly(testing::Return(1.0));
+
+    mio::abm::Location home(mio::abm::LocationType::Home, 0, num_age_groups);
+    auto p_student = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
+                                      home.get_model_id(), age_group_15_to_34);
+
+    auto t_morning              = mio::abm::TimePoint(0) + mio::abm::hours(7);
+    auto t_weekend              = mio::abm::TimePoint(0) + mio::abm::days(5) + mio::abm::hours(7);
+    auto dt                     = mio::abm::hours(1);
+    mio::abm::Parameters params = mio::abm::Parameters(num_age_groups);
+    auto student_rng            = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_student);
+    // Set go to university age group
+    params.get<mio::abm::AgeGroupGotoUniversity>()                     = false;
+    params.get<mio::abm::AgeGroupGotoUniversity>()[age_group_15_to_34] = true;
+
+    // Test that student goes to university
+    EXPECT_EQ(mio::abm::go_to_university(student_rng, p_student, t_morning, dt, params),
+              mio::abm::ActivityType::Education);
+    // Test that student goes back home after university
+    EXPECT_EQ(mio::abm::go_to_university(student_rng, p_student, t_weekend, dt, params), mio::abm::ActivityType::Home);
+}
+
+/**
+ * @brief Test return home from university.
+ */
+TEST_F(TestMobilityRules, university_return)
+{
+    mio::abm::Location university(mio::abm::LocationType::University, 0, num_age_groups);
+    auto p_student   = mio::abm::Person(this->get_rng(), university.get_type(), mio::abm::ActivityType::Education,
+                                        university.get_id(), university.get_model_id(), age_group_15_to_34);
+    auto rng_student = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_student);
+
+    // Simulate a time point after university hours
+    auto t  = mio::abm::TimePoint(0) + mio::abm::hours(16);
+    auto dt = mio::abm::hours(1);
+
+    // Ensure that the student returns home after university is over
+    EXPECT_EQ(mio::abm::go_to_university(rng_student, p_student, t, dt, mio::abm::Parameters(num_age_groups)),
               mio::abm::ActivityType::Home);
 }
 
@@ -274,11 +391,15 @@ TEST_F(TestMobilityRules, worker_goes_to_work)
     // Mock the uniform distribution to control the randomness for workers' decisions.
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(12))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))
@@ -524,8 +645,8 @@ TEST_F(TestMobilityRules, hospital)
               mio::abm::ActivityType::Hospital);
 
     // The infection has to start at t, otherwise it may already have progressed to InfectedSevere by then.
-    auto p_car = make_test_person(this->get_rng(), home, mio::abm::ActivityType::Home, age_group_15_to_34,
-                                  mio::abm::InfectionState::InfectedSymptoms, t);
+    auto p_car   = make_test_person(this->get_rng(), home, mio::abm::ActivityType::Home, age_group_15_to_34,
+                                    mio::abm::InfectionState::InfectedSymptoms, t);
     auto rng_car = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p_car);
     // Ensure person has infection symptoms still stay at home
     EXPECT_EQ(mio::abm::go_to_hospital(rng_car, p_car, t, dt, mio::abm::Parameters(num_age_groups)),

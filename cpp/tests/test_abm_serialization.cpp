@@ -212,9 +212,9 @@ TEST(TestAbmSerialization, Person)
     reference_json["mask"]["mask_type"]                  = Json::UInt(0);
     reference_json["mask"]["time_first_used"]["seconds"] = Json::Int(i++);
     reference_json["home_isolation_start"]["seconds"]    = Json::Int(i++);
-    reference_json["rnd_go_to_school_hour"]              = Json::Value((double)i++);
+    reference_json["rnd_go_to_education_hour"]           = Json::Value((double)i++);
     reference_json["rnd_go_to_work_hour"]                = Json::Value((double)i++);
-    reference_json["rnd_schoolgroup"]                    = Json::Value((double)i++);
+    reference_json["rnd_educationgroup"]                 = Json::Value((double)i++);
     reference_json["rnd_workgroup"]                      = Json::Value((double)i++);
     reference_json["rng_counter"]                        = Json::UInt(i++);
     reference_json["test_results"] =
@@ -276,7 +276,6 @@ TEST(TestAbmSerialization, Model)
     reference_json["testing_strategy"]["schemes_type"] = Json::Value(Json::arrayValue);
     reference_json["trip_list"]["index"]               = Json::UInt(i++);
     reference_json["trip_list"]["trips"]               = Json::Value(Json::arrayValue);
-    reference_json["use_mobility_rules"]               = Json::Value(false);
 
     test_json_serialization<mio::abm::Model>(reference_json);
 }

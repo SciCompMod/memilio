@@ -208,7 +208,7 @@ TEST(TestGraphABM, mask_compliance)
     auto& p2   = model.get_person(p_id2);
     p1.set_assigned_location(mio::abm::ActivityType::Work, work.get_id(), work.get_model_id());
     p1.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
-    p2.set_assigned_location(mio::abm::ActivityType::School, school.get_id(), school.get_model_id());
+    p2.set_assigned_location(mio::abm::ActivityType::Education, school.get_id(), school.get_model_id());
     p2.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
     //person is not compliant with mask
     p1.set_compliance(mio::abm::InterventionType::Mask, 0.0);
@@ -217,7 +217,7 @@ TEST(TestGraphABM, mask_compliance)
     //add trips for p2
     mio::abm::TripList& trips = model.get_trip_list();
     mio::abm::Trip trip1(p2.get_id(), mio::abm::TimePoint(0) + mio::abm::hours(8), school_id,
-                         mio::abm::ActivityType::School, model.get_id(), mio::abm::TransportMode::Unknown, {});
+                         mio::abm::ActivityType::Education, model.get_id(), mio::abm::TransportMode::Unknown, {});
 
     trips.add_trips({trip1});
 
@@ -262,5 +262,31 @@ TEST(TestGraphABM, test_get_person)
         auto& p2 = model.get_person(pid2);
         EXPECT_EQ(p2.get_location(), work);
         EXPECT_EQ(p2.get_age(), mio::AgeGroup(1));
+    }
+}
+
+TEST(TestGraphABM, mobilityWithMissingAssignedLocations)
+{
+    auto t  = mio::abm::TimePoint(0);
+    auto dt = mio::abm::hours(1);
+    auto model =
+        mio::abm::GraphABModel(size_t(1), 0, std::vector<mio::abm::Model::MobilityRuleType>{&mio::abm::go_to_work});
+
+    auto home_id = model.add_location(mio::abm::LocationType::Home);
+    model.add_location(mio::abm::LocationType::Work);
+
+    // Adult with a home but no workplace
+    std::vector<mio::abm::PersonId> home_only;
+    auto pid = model.add_person(home_id, mio::AgeGroup(0), mio::abm::ActivityType::Home);
+    model.get_person(pid).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+
+    EXPECT_FALSE(model.get_person(pid).has_assigned_location(mio::abm::ActivityType::Work));
+    EXPECT_TRUE(model.get_person(pid).has_assigned_location(mio::abm::ActivityType::Home));
+
+    // Simulate a full weekday, during which the mobility rule requests Work
+    for (int hour = 0; hour < 24; ++hour) {
+        model.evolve(t, dt);
+        EXPECT_EQ(model.get_person(pid).get_location(), home_id);
+        t += dt;
     }
 }

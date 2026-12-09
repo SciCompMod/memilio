@@ -105,8 +105,7 @@ TEST_F(TestPerson, setGetAssignedLocation)
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformIntDistribution<size_t>>>>
         mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::Exactly(4)) // 1 draw per get_assigned_location_draw
-        .WillOnce(testing::Return(0)) // LocationId(2)
+        .Times(testing::Exactly(3)) // 1 draw per get_assigned_location_draw except when only one location is assigned
         .WillOnce(testing::Return(1)) // LocationId(4)
         .WillOnce(testing::Return(2)) // LocationId(0)
         .WillOnce(testing::Return(3)); // LocationId(max)
@@ -313,7 +312,7 @@ TEST_F(TestPerson, setWearMask)
 {
     auto t = mio::abm::TimePoint(0);
     mio::abm::Location location(mio::abm::LocationType::School, 0, num_age_groups);
-    auto person = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
 
     // Test setting and verifying different mask types.
     person.set_mask(mio::abm::MaskType::None, t);
@@ -330,13 +329,13 @@ TEST_F(TestPerson, getMaskProtectiveFactor)
 {
     auto t = mio::abm::TimePoint(0);
     mio::abm::Location location(mio::abm::LocationType::School, 0, 6);
-    auto person_community = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person_community = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
     person_community.set_mask(mio::abm::MaskType::Community, t);
-    auto person_surgical = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person_surgical = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
     person_surgical.set_mask(mio::abm::MaskType::Surgical, t);
-    auto person_ffp2 = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person_ffp2 = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
     person_ffp2.set_mask(mio::abm::MaskType::FFP2, t);
-    auto person_without = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person_without = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
     person_without.set_mask(mio::abm::MaskType::None, t);
 
     mio::abm::Parameters params                                             = mio::abm::Parameters(num_age_groups);
@@ -356,10 +355,10 @@ TEST_F(TestPerson, getMaskProtectiveFactor)
  */
 TEST_F(TestPerson, getLatestProtection)
 {
-    auto location               = mio::abm::Location(mio::abm::LocationType::School, 0, num_age_groups);
-    auto person                 = mio::abm::Person(this->get_rng(), location.get_type(), mio::abm::ActivityType::School,
-                                                   location.get_id(), location.get_model_id(), age_group_15_to_34);
-    auto prng                   = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), person);
+    auto location = mio::abm::Location(mio::abm::LocationType::School, 0, num_age_groups);
+    auto person   = mio::abm::Person(this->get_rng(), location.get_type(), mio::abm::ActivityType::Education,
+                                     location.get_id(), location.get_model_id(), age_group_15_to_34);
+    auto prng     = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), person);
     mio::abm::Parameters params = mio::abm::Parameters(num_age_groups);
 
     auto t = mio::abm::TimePoint(0);
@@ -403,7 +402,7 @@ TEST_F(TestPerson, rng)
 TEST_F(TestPerson, addAndGetTestResult)
 {
     mio::abm::Location location(mio::abm::LocationType::School, 0, num_age_groups);
-    auto person = make_test_person(this->get_rng(), location, mio::abm::ActivityType::School);
+    auto person = make_test_person(this->get_rng(), location, mio::abm::ActivityType::Education);
     auto t      = mio::abm::TimePoint(0);
     // Tests if m_test_results initialized correctly
     EXPECT_EQ(person.get_test_result(mio::abm::TestType::Generic).time_of_testing,
