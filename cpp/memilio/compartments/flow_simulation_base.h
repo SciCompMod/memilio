@@ -93,9 +93,10 @@ protected:
      */
     const Eigen::VectorX<FP>& update_population_offset()
     {
-        const auto& result         = this->get_result();
-        this->get_model().get_derivatives(get_flows().get_last_value(), m_population_offset);
-        m_population_offset = result.get_last_value() - m_population_offset;
+        const auto& result = this->get_result();
+        const Eigen::Index last_tp = result.get_num_time_points() - 1;
+        this->get_model().get_derivatives(get_flows().get_value(last_tp), m_population_offset);
+        m_population_offset = result.get_value(last_tp) - m_population_offset;
         return m_population_offset;
     }
 
