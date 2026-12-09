@@ -176,6 +176,50 @@ TEST(TestFlows, CompareSimulations)
     EXPECT_NEAR(results[3], results_flows[3], 1e-10);
 }
 
+TEST(TestFlows, CompareSimulationsWithExternalChange)
+{
+    double t0   = 0;
+    double tmax = 1;
+    double dt   = 0.001;
+
+    mio::oseir::Model<double> model(1);
+    model.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Susceptible}] = 9700;
+    model.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Exposed}]     = 100;
+    model.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Infected}]    = 100;
+    model.populations[{mio::AgeGroup(0), mio::oseir::InfectionState::Recovered}]   = 100;
+    model.parameters.set<mio::oseir::TimeExposed<double>>(5.2);
+    model.parameters.set<mio::oseir::TimeInfected<double>>(6);
+    model.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(0.04);
+    model.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat()[0].get_baseline().setConstant(10);
+
+    mio::set_log_level(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+    model.check_constraints();
+    mio::FlowSimulation<double, mio::oseir::Model<double>> sim_flows(model, t0, dt);
+    mio::Simulation<double, mio::oseir::Model<double>> sim(model, t0, dt);
+    sim_flows.advance(tmax / 2);
+    sim.advance(tmax / 2);
+
+    // change the last value of both results outside of the simulations
+    const auto susceptible = (Eigen::Index)mio::oseir::InfectionState::Susceptible;
+    const auto infected    = (Eigen::Index)mio::oseir::InfectionState::Infected;
+    for (auto result : {&sim_flows.get_result(), &sim.get_result()}) {
+        result->get_last_value()[susceptible] -= 500;
+        result->get_last_value()[infected] += 500;
+    }
+
+    sim_flows.advance(tmax);
+    sim.advance(tmax);
+    mio::set_log_level(mio::LogLevel::warn);
+
+    // the flow simulation has to continue from the changed population, like the compartmental simulation
+    auto results_flows = sim_flows.get_result().get_last_value();
+    auto results       = sim.get_result().get_last_value();
+    for (Eigen::Index i = 0; i < results.size(); ++i) {
+        EXPECT_NEAR(results[i], results_flows[i], 1e-10);
+    }
+    EXPECT_NEAR(results_flows.sum(), 10000, 1e-10);
+}
+
 TEST(TestFlows, GetInitialFlows)
 {
     mio::oseir::Model<double> m(1);

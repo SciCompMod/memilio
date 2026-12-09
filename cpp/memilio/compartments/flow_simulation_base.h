@@ -56,7 +56,7 @@ public:
     FlowSimulationBase(Model const& model, std::unique_ptr<Core>&& integrator_core, FP t0, FP dt)
         : Base(model, std::move(integrator_core), t0, dt)
         , m_flow_result(t0, model.get_initial_flows())
-        , m_flow_delta(m_flow_result.get_num_elements())
+        , m_population_offset(model.get_initial_values().size())
     {
     }
 
@@ -83,6 +83,24 @@ public:
 
 protected:
     /**
+     * @brief Updates the offset used to compute the population from the accumulated flows.
+     * The ODEs are linear expressions of the flows. Therefore, the population at time t is given by
+     * y(t) = y(t_l) + D (F(t) - F(t_l)) = D F(t) + c with accumulated flows F, linear map D (applied by
+     * FlowModel::get_derivatives), and last time point t_l. This function computes the offset 
+     * c = y(t_l) - D F(t_l). Using t_l instead of t0 includes external changes to the last value of the
+     * population result, e.g. by applying mobility.
+     * @return The updated offset c
+     */
+    const Eigen::VectorX<FP>& update_population_offset()
+    {
+        const auto& result = this->get_result();
+        const Eigen::Index last_tp = result.get_num_time_points() - 1;
+        this->get_model().get_derivatives(get_flows().get_value(last_tp), m_population_offset);
+        m_population_offset = result.get_value(last_tp) - m_population_offset;
+        return m_population_offset;
+    }
+
+    /**
      * @brief Computes the distribution of the Population to the InfectionState%s based on the simulated flows.
      * Uses the same method as the DerivFunction used in advance to compute the population given the flows and initial
      * values. Adds time points to Base::m_result until it has the same number of time points as m_flow_result.
@@ -94,20 +112,19 @@ protected:
         const auto& model = this->get_model();
         auto& result      = this->get_result();
         // take the last time point as base result (instead of the initial results), so that we use external changes
-        const size_t last_tp = result.get_num_time_points() - 1;
+        const auto& pop_offset = update_population_offset();
         result.reserve(flows.get_num_time_points());
         // calculate new time points
         for (Eigen::Index i = result.get_num_time_points(); i < flows.get_num_time_points(); i++) {
             result.add_time_point(flows.get_time(i));
-            m_flow_delta = flows.get_value(i) - flows.get_value(last_tp);
-            model.get_derivatives(m_flow_delta, result.get_value(i));
-            result.get_value(i) += result.get_value(last_tp);
+            model.get_derivatives(flows.get_value(i), result.get_value(i));
+            result.get_value(i) += pop_offset;
         }
     }
 
 private:
     mio::TimeSeries<FP> m_flow_result; ///< Flow result of the simulation.
-    Eigen::VectorX<FP> m_flow_delta; ///< Pre-allocated temporary for flow changes relative to the current base point.
+    Eigen::VectorX<FP> m_population_offset; ///< Offset c in y(t) = D F(t) + c, see update_population_offset.
 };
 
 /// @brief Specialization of FlowSimulationBase that takes a SystemIntegrator instead of it's Integrands.
