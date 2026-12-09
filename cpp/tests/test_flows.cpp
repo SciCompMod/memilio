@@ -193,7 +193,8 @@ TEST(TestFlows, CompareSimulationsWithExternalChange)
     model.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(0.04);
     model.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat()[0].get_baseline().setConstant(10);
 
-    mio::set_log_level(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+    mio::LogLevelOverride llo(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+
     model.check_constraints();
     mio::FlowSimulation<double, mio::oseir::Model<double>> sim_flows(model, t0, dt);
     mio::Simulation<double, mio::oseir::Model<double>> sim(model, t0, dt);
@@ -210,7 +211,8 @@ TEST(TestFlows, CompareSimulationsWithExternalChange)
 
     sim_flows.advance(tmax);
     sim.advance(tmax);
-    mio::set_log_level(mio::LogLevel::warn);
+
+    llo.restore();
 
     // the flow simulation has to continue from the changed population, like the compartmental simulation
     auto results_flows = sim_flows.get_result().get_last_value();
