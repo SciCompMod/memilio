@@ -21,6 +21,7 @@
 #include "memilio/utils/logging.h"
 #include "memilio/config.h"
 #include "memilio/epidemiology/state_age_function.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 
 TEST(TestStateAgeFunction, testSpecialMember)
@@ -108,8 +109,8 @@ TEST(TestStateAgeFunction, testSpecialMember)
 
 TEST(TestStateAgeFunction, testSettersAndGettersForParameters)
 {
-    // Deactivate temporarily log output for next tests. Errors are expected here.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test. Errors are expected here.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     ScalarType testvalue_before = 0.5;
     ScalarType testvalue_after  = 2.1;
@@ -134,9 +135,6 @@ TEST(TestStateAgeFunction, testSettersAndGettersForParameters)
     EXPECT_EQ(gamma.get_scale(), 1);
     gamma.set_scale(testvalue_after);
     EXPECT_EQ(gamma.get_scale(), testvalue_after);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestStateAgeFunction, testGetSupportMax)
@@ -181,10 +179,10 @@ TEST(TestStateAgeFunction, testGetSupportMax)
     logn.set_scale(0.1);
     EXPECT_NEAR(logn.get_support_max(dt), 2.5, 1e-14);
 
-    // Deactivate temporarily log output for next tests.
+    // Deactivate log output temporarily for next tests.
     // Errors are expected here as the ConstantFunction is not suited to be a TransitionDistribution.
     // Support_max would be infinity here but is set to -2.0 in the get_support_max() method.
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     mio::ConstantFunction<double> constfunc(1.0);
     EXPECT_NEAR(constfunc.get_support_max(dt), -2.0, 1e-14);
@@ -196,7 +194,7 @@ TEST(TestStateAgeFunction, testGetSupportMax)
     EXPECT_NEAR(constfunc.get_support_max(dt), -2.0, 1e-14);
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     mio::ErlangDensity erl(2, 0.5);
     EXPECT_NEAR(erl.get_support_max(dt), 14, 1e-14);
@@ -295,8 +293,9 @@ TEST(TestStateAgeFunction, testSAFWrapperSpecialMember)
     mio::ConstantFunction<double> constfunc(1.0);
     mio::StateAgeFunctionWrapper<double> wrapper_const(constfunc);
     EXPECT_EQ(wrapper_const.get_distribution_parameter(), 1.);
-    // Deactivate temporarily log output as an error is expected here.
-    mio::set_log_level(mio::LogLevel::off);
+
+    // Deactivate log output temporarily as an error is expected here.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     EXPECT_NEAR(wrapper_const.get_support_max(dt), -2.0, 1e-14);
     EXPECT_NEAR(wrapper_const.get_mean(), 1., 1e-14);
@@ -310,7 +309,7 @@ TEST(TestStateAgeFunction, testSAFWrapperSpecialMember)
     EXPECT_NEAR(wrapper_const.get_mean(dt), 1, 1e-14);
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 }
 
 TEST(TestStateAgeFunction, testSAFWrapperSettersAndGetters)

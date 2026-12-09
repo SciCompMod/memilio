@@ -21,6 +21,7 @@
 #include "memilio/compartments/stochastic_simulation.h"
 #include "memilio/config.h"
 #include "sde_seirvv/model.h"
+#include "utils.h"
 
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
@@ -102,7 +103,7 @@ TEST(TestSdeSeirvv, check_constraints_parameters)
     // We only want to test the functions for the parameters defined in parameters.h.
     EXPECT_EQ(parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     parameters.set<mio::sseirvv::TimeInfectedV1<double>>(0);
     EXPECT_EQ(parameters.check_constraints(), 1);
@@ -126,7 +127,6 @@ TEST(TestSdeSeirvv, check_constraints_parameters)
     parameters.set<mio::sseirvv::TransmissionProbabilityOnContactV1<double>>(0.04);
     parameters.set<mio::sseirvv::TransmissionProbabilityOnContactV2<double>>(10.);
     EXPECT_EQ(parameters.check_constraints(), 1);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestSdeSeirvv, apply_constraints_parameters)
@@ -144,7 +144,7 @@ TEST(TestSdeSeirvv, apply_constraints_parameters)
 
     EXPECT_EQ(parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     parameters.set<mio::sseirvv::TimeInfectedV1<double>>(-2.5);
     EXPECT_EQ(parameters.apply_constraints(), 1);
@@ -173,5 +173,4 @@ TEST(TestSdeSeirvv, apply_constraints_parameters)
     parameters.set<mio::sseirvv::TransmissionProbabilityOnContactV2<double>>(10.);
     EXPECT_EQ(parameters.apply_constraints(), 1);
     EXPECT_NEAR(parameters.get<mio::sseirvv::TransmissionProbabilityOnContactV2<double>>(), 0.0, 1e-14);
-    mio::set_log_level(mio::LogLevel::warn);
 }

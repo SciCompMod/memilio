@@ -31,6 +31,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include <memory>
 #include <vector>
 #include <cmath>
 #include <numbers>
@@ -49,12 +50,12 @@ protected:
         t0   = 0.;
         tmax = 2 * std::numbers::pi_v<double>; // 2PI
         err  = 0;
-        mio::set_log_level(mio::LogLevel::off);
+        llo  = std::make_unique<mio::LogLevelOverride>(mio::LogLevel::off);
     }
 
     void TearDown() override
     {
-        mio::set_log_level(mio::LogLevel::warn);
+        llo.release();
     }
 
 public:
@@ -66,6 +67,9 @@ public:
     size_t n;
     double dt;
     double err;
+
+private:
+    std::unique_ptr<mio::LogLevelOverride> llo; ///< Suppress step sizing and similar log output.
 };
 
 using ExplicitSteppersTestTypes =
@@ -277,7 +281,7 @@ TEST(TestRKIntegratorCore, fixedStepConvergenceOrder)
 
 TEST(TestRKIntegratorCore, recordsStagesOfAcceptedSteps)
 {
-    // case: integrate with and without stage history; expect no changes on integration result, and stages reproduce solution 
+    // case: integrate with and without stage history; expect no changes on integration result, and stages reproduce solution
     auto f = [](auto&& y, auto&& t, auto&& dydt) {
         dydt[0] = std::cos(10 * t) - y[0];
     };
