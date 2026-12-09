@@ -109,7 +109,7 @@ ActivityType go_to_university(PersonalRandomNumberGenerator& /*rng*/, const Pers
     auto current_loc = person.get_activity_type();
 
     if (current_loc == ActivityType::Home && t < params.get<LockdownDate>() && t.day_of_week() < 5 &&
-        person.get_go_to_education_time(params) >= t.time_since_midnight() &&
+        person.goes_to_university(params) && person.get_go_to_education_time(params) >= t.time_since_midnight() &&
         person.get_go_to_education_time(params) < t.time_since_midnight() + dt &&
         params.get<AgeGroupGotoUniversity>()[person.get_age()] && person.goes_to_education(t, params) &&
         !person.is_in_quarantine(t, params)) {

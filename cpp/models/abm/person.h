@@ -260,6 +260,14 @@ public:
     bool goes_to_education(TimePoint t, const Parameters& params) const;
 
     /**
+     * @brief Draw if the Person goes to university.
+     * Every Person has a random number that determines if they go to university.
+     * @param[in] params Model parameters. Include the university ration per age group.
+     * @return True if the Person goes to university.
+     */
+    bool goes_to_university(const Parameters& params) const;
+
+    /**
      * @brief Draw at what time the Person goes to education facility. This includes daycare, school and university.
      * Every Person has a random number to determine what time to go to the respective education facility.
      * Depending on this number Person decides what time has to go to education.
@@ -483,6 +491,7 @@ private:
         m_random_educationgroup; ///< Value to determine if the Person goes to education or stays at home during lockdown.
     ScalarType m_random_goto_work_hour; ///< Value to determine at what time the Person goes to work.
     ScalarType m_random_goto_education_hour; ///< Value to determine at what time the Person goes to education.
+    ScalarType m_random_universitygroup; ///< Value to determine if the Person goes to university or not.
     Mask m_mask; ///< The Mask of the Person.
     std::vector<ScalarType>
         m_compliance; ///< Vector of compliance values for all #InterventionType%s. Values from 0 to 1.

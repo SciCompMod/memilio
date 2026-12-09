@@ -559,6 +559,21 @@ struct BasicShoppingRate {
 };
 
 /**
+ * @brief Proportion of people per age group going to university.
+ */
+struct UniversityProportion {
+    using Type = CustomIndexArray<ScalarType, AgeGroup>;
+    static auto get_default(AgeGroup size)
+    {
+        return Type({size}, 0.5);
+    }
+    static std::string name()
+    {
+        return "UniversityProportion";
+    }
+};
+
+/**
  * @brief Percentage of Person%s of the respective age going to work.
  */
 struct WorkRatio {
@@ -734,10 +749,10 @@ using ParametersBase =
                  CriticalPerInfectedSevere, DeathsPerInfectedSevere, DeathsPerInfectedCritical, ViralLoadDistributions,
                  ViralShedParameters, ViralShedFactor, InfectionRateFromViralShed, MaskProtection,
                  AerosolTransmissionRates, LockdownDate, QuarantineDuration, QuarantineEffectiveness, SocialEventRate,
-                 BasicShoppingRate, WorkRatio, EducationRatio, GotoWorkTimeMinimum, GotoWorkTimeMaximum,
-                 GotoEducationTimeMinimum, GotoEducationTimeMaximum, AgeGroupGotoSchool, AgeGroupGotoDaycare,
-                 AgeGroupGotoUniversity, AgeGroupGotoWork, InfectionProtectionFactor, SeverityProtectionFactor,
-                 HighViralLoadProtectionFactor, TestData>;
+                 BasicShoppingRate, WorkRatio, EducationRatio, UniversityProportion, GotoWorkTimeMinimum,
+                 GotoWorkTimeMaximum, GotoEducationTimeMinimum, GotoEducationTimeMaximum, AgeGroupGotoSchool,
+                 AgeGroupGotoDaycare, AgeGroupGotoUniversity, AgeGroupGotoWork, InfectionProtectionFactor,
+                 SeverityProtectionFactor, HighViralLoadProtectionFactor, TestData>;
 
 /**
  * @brief Maximum number of Person%s an infectious Person can infect at the respective Location.
@@ -1004,6 +1019,12 @@ public:
                 log_error("Constraint check: Parameter GotoEducationTimeMaximum of age group {} smaller {} or larger "
                           "than one day time span",
                           (size_t)i, this->get<GotoEducationTimeMinimum>()[i].seconds());
+                return true;
+            }
+
+            if (this->get<UniversityProportion>()[i] < 0.0 || this->get<UniversityProportion>()[i] > 1.0) {
+                log_error("Constraint check: Parameter UniversityProportion for age group {} not between {:d,:d}",
+                          (size_t)i, 0, 1);
                 return true;
             }
         }

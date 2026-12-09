@@ -121,7 +121,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
 {
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(9))
         // Mocking the random values will define at what time the student should go to school, i.e:
         // random is in [0,1/3] -> goes to school at 6
         // random is in [1/3,2/3] -> goes to school at 7
@@ -130,6 +130,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times)
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
+        .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.8))
         .WillOnce(testing::Return(0.8))
         .WillOnce(testing::Return(0.8))
@@ -183,7 +184,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
 {
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(9))
         //Mocking the random values will define at what time the student should go to school, i.e:
         // random is in [0,1/6] -> goes to school at 6
         // random is in [1/6,2/6] -> goes to school at 6:30
@@ -191,6 +192,7 @@ TEST_F(TestMobilityRules, students_go_to_school_in_different_times_with_smaller_
         // random is in [3/6,4/6] -> goes to school at 7:30
         // random is in [4/6,5/6] -> goes to school at 8:00
         // random is in [5/6,6/6] -> goes to school at 8:30
+        .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
         .WillOnce(testing::Return(0.0))
@@ -330,11 +332,12 @@ TEST_F(TestMobilityRules, student_goes_to_university)
 {
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(4))
+        .Times(testing::AtLeast(5))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.4))
         .WillRepeatedly(testing::Return(1.0));
 
     mio::abm::Location home(mio::abm::LocationType::Home, 0, num_age_groups);
@@ -388,11 +391,15 @@ TEST_F(TestMobilityRules, worker_goes_to_work)
     // Mock the uniform distribution to control the randomness for workers' decisions.
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(12))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.6))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
+        .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))
         .WillOnce(testing::Return(0.))

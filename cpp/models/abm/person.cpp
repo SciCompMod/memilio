@@ -58,6 +58,7 @@ Person::Person(mio::RandomNumberGenerator& rng, LocationType location_type, Acti
     m_random_educationgroup      = UniformDistribution<ScalarType>::get_instance()(rng);
     m_random_goto_work_hour      = UniformDistribution<ScalarType>::get_instance()(rng);
     m_random_goto_education_hour = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_universitygroup     = UniformDistribution<ScalarType>::get_instance()(rng);
 }
 
 Person::Person(const Person& other, PersonId person_id)
@@ -169,6 +170,11 @@ bool Person::goes_to_education(TimePoint t, const Parameters& params) const
 {
     return m_random_educationgroup <
            params.get<EducationRatio>().get_matrix_at(SimulationTime<ScalarType>(t.days()))[0];
+}
+
+bool Person::goes_to_university(const Parameters& params) const
+{
+    return m_random_universitygroup < params.get<UniversityProportion>()[m_age];
 }
 
 void Person::remove_quarantine()

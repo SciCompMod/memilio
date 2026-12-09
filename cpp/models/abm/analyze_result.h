@@ -218,6 +218,10 @@ std::vector<Model> ensemble_params_percentile(const std::vector<std::vector<Mode
                 static auto result = model.parameters.template get<GotoEducationTimeMaximum>()[{age_group}].hours();
                 return result;
             });
+            param_percentile(node, [age_group](auto&& model) -> auto& {
+                static auto result = model.parameters.template get<UniversityProportion>()[{age_group}];
+                return result;
+            });
         }
         param_percentile(node, [](auto&& model) -> auto& {
             return model.parameters.template get<MaskProtection>()[MaskType::Community];
