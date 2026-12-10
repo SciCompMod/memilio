@@ -41,11 +41,12 @@ TEST_F(TestLockdownRules, school_closure)
     //setup rng mock so one person is home schooled and the other goes to school
     ScopedMockDistribution<testing::StrictMock<MockDistribution<mio::UniformDistribution<double>>>> mock_uniform_dist;
     EXPECT_CALL(mock_uniform_dist.get_mock(), invoke)
-        .Times(testing::AtLeast(8))
+        .Times(testing::AtLeast(9))
         .WillOnce(testing::Return(0.4))
         .WillOnce(testing::Return(0.4))
         .WillOnce(testing::Return(0.4))
         .WillOnce(testing::Return(0.4))
+        .WillOnce(testing::Return(0.6))
         .WillOnce(testing::Return(0.2))
         .WillOnce(testing::Return(0.2))
         .WillOnce(testing::Return(0.2))
@@ -56,11 +57,11 @@ TEST_F(TestLockdownRules, school_closure)
     auto p1 = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
                                home.get_model_id(), age_group_5_to_14);
     p1.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
-    p1.set_assigned_location(mio::abm::ActivityType::School, school.get_id(), school.get_model_id());
+    p1.set_assigned_location(mio::abm::ActivityType::Education, school.get_id(), school.get_model_id());
     auto p2 = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
                                home.get_model_id(), age_group_5_to_14);
     p2.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
-    p2.set_assigned_location(mio::abm::ActivityType::School, school.get_id(), school.get_model_id());
+    p2.set_assigned_location(mio::abm::ActivityType::Education, school.get_id(), school.get_model_id());
     mio::abm::Parameters params = mio::abm::Parameters(num_age_groups);
     // Set the age group the can go to school is AgeGroup(1) (i.e. 5-14)
     params.get<mio::abm::AgeGroupGotoSchool>()                    = false;
@@ -77,7 +78,7 @@ TEST_F(TestLockdownRules, school_closure)
     auto p1_rng = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p1);
     EXPECT_EQ(mio::abm::go_to_school(p1_rng, p1, t_morning, dt, params), mio::abm::ActivityType::Home);
     auto p2_rng = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p2);
-    EXPECT_EQ(mio::abm::go_to_school(p2_rng, p2, t_morning, dt, params), mio::abm::ActivityType::School);
+    EXPECT_EQ(mio::abm::go_to_school(p2_rng, p2, t_morning, dt, params), mio::abm::ActivityType::Education);
 }
 
 /**
@@ -107,7 +108,7 @@ TEST_F(TestLockdownRules, school_opening)
     auto p = mio::abm::Person(this->get_rng(), home.get_type(), mio::abm::ActivityType::Home, home.get_id(),
                               home.get_model_id(), age_group_5_to_14);
     p.set_assigned_location(mio::abm::ActivityType::Home, home.get_id(), home.get_model_id());
-    p.set_assigned_location(mio::abm::ActivityType::School, school.get_id(), school.get_model_id());
+    p.set_assigned_location(mio::abm::ActivityType::Education, school.get_id(), school.get_model_id());
 
     mio::abm::Parameters params = mio::abm::Parameters(num_age_groups);
     // Set the age group the can go to school is AgeGroup(1) (i.e. 5-14)
@@ -124,7 +125,7 @@ TEST_F(TestLockdownRules, school_opening)
 
     // Test that after reopening, the person goes to school
     auto p_rng = mio::abm::PersonalRandomNumberGenerator(this->get_rng(), p);
-    EXPECT_EQ(mio::abm::go_to_school(p_rng, p, t_morning, dt, params), mio::abm::ActivityType::School);
+    EXPECT_EQ(mio::abm::go_to_school(p_rng, p, t_morning, dt, params), mio::abm::ActivityType::Education);
 }
 
 /**

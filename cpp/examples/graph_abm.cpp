@@ -224,7 +224,7 @@ int main()
         person.set_assigned_location(mio::abm::ActivityType::Hospital, hospital_m1, model1.get_id());
         person.set_assigned_location(mio::abm::ActivityType::ICU, icu_m1, model1.get_id());
         if (person.get_age() == age_group_children) {
-            person.set_assigned_location(mio::abm::ActivityType::School, school_m1, model1.get_id());
+            person.set_assigned_location(mio::abm::ActivityType::Education, school_m1, model1.get_id());
         }
         if (person.get_age() == age_group_adults) {
             //10% of adults in model 1 work in model 2
@@ -254,7 +254,7 @@ int main()
         person.set_assigned_location(mio::abm::ActivityType::Hospital, hospital_m2, model2.get_id());
         person.set_assigned_location(mio::abm::ActivityType::ICU, icu_m2, model2.get_id());
         if (person.get_age() == age_group_children) {
-            person.set_assigned_location(mio::abm::ActivityType::School, school_m2, model2.get_id());
+            person.set_assigned_location(mio::abm::ActivityType::Education, school_m2, model2.get_id());
         }
         if (person.get_age() == age_group_adults) {
             //20% of adults in model 2 work in model 1

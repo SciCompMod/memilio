@@ -123,6 +123,10 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
             auto try_mobility_rule = [&](auto rule) -> bool {
                 // run mobility rule and check if change of location can actually happen
                 auto target_type = rule(personal_rng, person, t, dt, parameters);
+                // the Person cannot move if they have no assigned Location for the target activity, e.g. no workplace
+                if (!person.has_assigned_location(target_type)) {
+                    return false;
+                }
 #ifdef MEMILIO_USE_JULIA_LIB
                 if (target_type == person.get_activity_type() && person.get_location_type() == LocationType::Hospital) {
                     return true; // person is in Hospital and stays there
@@ -172,28 +176,12 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
                 return false;
             };
 
-            // run mobility rules one after the other if the corresponding location type exists
-            // shortcutting of bool operators ensures the rules stop after the first rule is applied
-            if (m_use_mobility_rules) {
-                (has_locations({LocationType::Hospital}) && try_mobility_rule(&return_from_hospital)) ||
-                    (has_locations({LocationType::Cemetery}) && try_mobility_rule(&get_buried)) ||
-                    (has_locations({LocationType::Home}) && try_mobility_rule(&return_home_when_recovered)) ||
-                    (has_locations({LocationType::Hospital}) && try_mobility_rule(&go_to_hospital)) ||
-                    (has_locations({LocationType::ICU}) && try_mobility_rule(&go_to_icu)) ||
-                    (has_locations({LocationType::School, LocationType::Home}) && try_mobility_rule(&go_to_school)) ||
-                    (has_locations({LocationType::Home}) && try_mobility_rule(&go_to_work)) ||
-                    (has_locations({LocationType::BasicsShop, LocationType::Home}) && try_mobility_rule(&go_to_shop)) ||
-                    (has_locations({LocationType::Recreation, LocationType::Home}) &&
-                     try_mobility_rule(&go_to_recreation)) ||
-                    (has_locations({LocationType::Home}) && try_mobility_rule(&go_to_quarantine));
-            }
-            else {
-                // no daily routine mobility, just infection related
-                (has_locations({LocationType::Cemetery}) && try_mobility_rule(&get_buried)) ||
-                    (has_locations({LocationType::Home}) && try_mobility_rule(&return_home_when_recovered)) ||
-                    (has_locations({LocationType::Hospital}) && try_mobility_rule(&go_to_hospital)) ||
-                    (has_locations({LocationType::ICU}) && try_mobility_rule(&go_to_icu)) ||
-                    (has_locations({LocationType::Home}) && try_mobility_rule(&go_to_quarantine));
+            for (auto rule : m_mobility_rules) {
+                bool applied = try_mobility_rule(rule);
+                //only use one mobility rule per person
+                if (applied) {
+                    break;
+                }
             }
         }
     }
@@ -430,16 +418,6 @@ TripList& Model::get_trip_list()
 const TripList& Model::get_trip_list() const
 {
     return m_trip_list;
-}
-
-void Model::use_mobility_rules(bool param)
-{
-    m_use_mobility_rules = param;
-}
-
-bool Model::use_mobility_rules() const
-{
-    return m_use_mobility_rules;
 }
 
 TestingStrategy& Model::get_testing_strategy()

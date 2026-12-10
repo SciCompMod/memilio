@@ -100,7 +100,7 @@ TEST_F(TestModel, addPerson)
     auto model    = mio::abm::Model(num_age_groups);
     auto location = model.add_location(mio::abm::LocationType::School);
 
-    auto id1 = model.add_person(location, age_group_15_to_34, mio::abm::ActivityType::School);
+    auto id1 = model.add_person(location, age_group_15_to_34, mio::abm::ActivityType::Education);
     auto id2 = model.add_person(location, age_group_35_to_59, mio::abm::ActivityType::Work);
 
     // Verify the number of persons in the model and their respective age groups.
@@ -124,7 +124,7 @@ TEST_F(TestModel, getNumberPersons)
     auto location = model.add_location(mio::abm::LocationType::School);
 
     // Add persons to the model.
-    model.add_person(location, age_group_15_to_34, mio::abm::ActivityType::School);
+    model.add_person(location, age_group_15_to_34, mio::abm::ActivityType::Education);
     model.add_person(location, age_group_35_to_59, mio::abm::ActivityType::Work);
 
     EXPECT_TRUE(logger.read().empty());
@@ -162,15 +162,15 @@ TEST_F(TestModel, getSubpopulationCombined)
     auto home1   = model.add_location(mio::abm::LocationType::Home);
 
     // Add persons to these locations with various infection states.
-    add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, school1, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::InfectedNoSymptoms);
-    add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, school1, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::Susceptible);
-    add_test_person(model, school2, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, school2, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::Susceptible);
-    add_test_person(model, school2, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, school2, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::Susceptible);
-    add_test_person(model, school3, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, school3, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::InfectedNoSymptoms);
     add_test_person(model, home1, mio::abm::ActivityType::Home, age_group_15_to_34,
                     mio::abm::InfectionState::InfectedNoSymptoms);
@@ -187,8 +187,10 @@ TEST_F(TestModel, getSubpopulationCombined)
     EXPECT_EQ(model.get_subpopulation_combined(t, mio::abm::InfectionState::InfectedNoSymptoms), 3);
 
     // A person currently located in another model (e.g. in a graph ABM) is not counted.
-    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34, mio::abm::InfectionState::InfectedNoSymptoms);
-    model.get_person(visitor).set_location( mio::abm::ActivityType::School, mio::abm::LocationType::School, school1, model.get_id() + 1);
+    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::Education, age_group_15_to_34,
+                                   mio::abm::InfectionState::InfectedNoSymptoms);
+    model.get_person(visitor).set_location(mio::abm::ActivityType::Education, mio::abm::LocationType::School, school1,
+                                           model.get_id() + 1);
     EXPECT_EQ(model.get_subpopulation_combined_per_location_type(t, mio::abm::InfectionState::InfectedNoSymptoms,
                                                                  mio::abm::LocationType::School),
               2);
@@ -213,18 +215,92 @@ TEST_F(TestModel, findLocation)
     auto& person   = model.get_person(person_id);
     person.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
     person.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
-    person.set_assigned_location(mio::abm::ActivityType::School, school_id, model.get_id());
+    person.set_assigned_location(mio::abm::ActivityType::Education, school_id, model.get_id());
 
     // Verify that the find_location method correctly identifies each assigned location.
     EXPECT_EQ(model.find_locations(mio::abm::ActivityType::Work, person_id)[0], work_id);
-    EXPECT_EQ(model.find_locations(mio::abm::ActivityType::School, person_id)[0], school_id);
+    EXPECT_EQ(model.find_locations(mio::abm::ActivityType::Education, person_id)[0], school_id);
     EXPECT_EQ(model.find_locations(mio::abm::ActivityType::Home, person_id)[0], home_id);
 
     // Check that the method also works with a constant reference to the model.
     auto&& model_test = std::as_const(model);
     EXPECT_EQ(model_test.find_locations(mio::abm::ActivityType::Work, person_id)[0], work_id);
-    EXPECT_EQ(model_test.find_locations(mio::abm::ActivityType::School, person_id)[0], school_id);
+    EXPECT_EQ(model_test.find_locations(mio::abm::ActivityType::Education, person_id)[0], school_id);
     EXPECT_EQ(model_test.find_locations(mio::abm::ActivityType::Home, person_id)[0], home_id);
+}
+
+/**
+ * @brief Test that Persons without an assigned Location for an ActivityType do not crash the mobility rules.
+ */
+TEST_F(TestModel, mobilityWithMissingAssignedLocations)
+{
+    auto t          = mio::abm::TimePoint(0);
+    auto dt         = mio::abm::hours(1);
+    auto model      = mio::abm::Model(num_age_groups);
+    model.get_rng() = this->get_rng();
+
+    auto home_id = model.add_location(mio::abm::LocationType::Home);
+    auto work_id = model.add_location(mio::abm::LocationType::Work);
+    model.add_location(mio::abm::LocationType::School);
+    model.add_location(mio::abm::LocationType::BasicsShop);
+    model.add_location(mio::abm::LocationType::Recreation);
+
+    // Adults with a home but no workplace, school, shop or recreation location.
+    std::vector<mio::abm::PersonId> home_only;
+    for (int i = 0; i < 10; ++i) {
+        auto id = add_test_person(model, home_id, mio::abm::ActivityType::Home, age_group_35_to_59);
+        model.get_person(id).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+        home_only.push_back(id);
+    }
+    // A Person whose current activity (Work) has no assigned Location.
+    auto at_work_id = add_test_person(model, work_id, mio::abm::ActivityType::Work, age_group_35_to_59);
+    model.get_person(at_work_id).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+
+    EXPECT_FALSE(model.get_person(at_work_id).has_assigned_location(mio::abm::ActivityType::Work));
+    EXPECT_TRUE(model.get_person(at_work_id).has_assigned_location(mio::abm::ActivityType::Home));
+
+    // Simulate a full weekday, during which the mobility rules request Work, School, BasicsShop and Recreation.
+    for (int hour = 0; hour < 24; ++hour) {
+        model.evolve(t, dt);
+        t += dt;
+    }
+
+    // Nobody can have been moved to a Location type they are not assigned to.
+    for (auto id : home_only) {
+        EXPECT_EQ(model.get_person(id).get_location(), home_id);
+    }
+    // The Person at work returns home after work, which is assigned.
+    EXPECT_EQ(model.get_person(at_work_id).get_location(), home_id);
+}
+
+/**
+ * @brief Test that person doesn't move when no mobility rules are passed to the model.
+ */
+TEST_F(TestModel, noMobilityRules)
+{
+    auto t          = mio::abm::TimePoint(0);
+    auto dt         = mio::abm::hours(1);
+    auto model      = mio::abm::Model(num_age_groups, std::vector<mio::abm::Model::MobilityRuleType>{});
+    model.get_rng() = this->get_rng();
+
+    auto home_id       = model.add_location(mio::abm::LocationType::Home);
+    auto work_id       = model.add_location(mio::abm::LocationType::Work);
+    auto shop_id       = model.add_location(mio::abm::LocationType::BasicsShop);
+    auto recreation_id = model.add_location(mio::abm::LocationType::Recreation);
+
+    // Adult with a home, workplace, shop and recreation location.
+    auto id = add_test_person(model, home_id, mio::abm::ActivityType::Home, age_group_35_to_59);
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::BasicsShop, shop_id, model.get_id());
+    model.get_person(id).set_assigned_location(mio::abm::ActivityType::Recreation, recreation_id, model.get_id());
+
+    // Simulate a full weekday, during which the mobility rules request Work, School, BasicsShop and Recreation.
+    for (int hour = 0; hour < 24; ++hour) {
+        model.evolve(t, dt);
+        EXPECT_EQ(model.get_person(id).get_location(), home_id);
+        t += dt;
+    }
 }
 
 /**
@@ -266,9 +342,9 @@ TEST_F(TestModel, evolveStateTransition)
     // Add locations and persons to the model with different initial infection states.
     auto location1 = model.add_location(mio::abm::LocationType::School);
     auto location2 = model.add_location(mio::abm::LocationType::Work);
-    add_test_person(model, location1, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, location1, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::InfectedNoSymptoms);
-    add_test_person(model, location1, mio::abm::ActivityType::School, age_group_15_to_34,
+    add_test_person(model, location1, mio::abm::ActivityType::Education, age_group_15_to_34,
                     mio::abm::InfectionState::Susceptible);
     add_test_person(model, location2, mio::abm::ActivityType::Work, age_group_15_to_34,
                     mio::abm::InfectionState::InfectedSymptoms);
@@ -278,8 +354,8 @@ TEST_F(TestModel, evolveStateTransition)
     auto& p3 = model.get_persons()[2];
 
     // Assign persons to their respective locations.
-    p1.set_assigned_location(mio::abm::ActivityType::School, location1, model.get_id());
-    p2.set_assigned_location(mio::abm::ActivityType::School, location1, model.get_id());
+    p1.set_assigned_location(mio::abm::ActivityType::Education, location1, model.get_id());
+    p2.set_assigned_location(mio::abm::ActivityType::Education, location1, model.get_id());
     p3.set_assigned_location(mio::abm::ActivityType::Work, location2, model.get_id());
 
     // Setup mock so p2 becomes infected
@@ -338,8 +414,8 @@ TEST_F(TestModel, evolveMobilityRules)
     auto& p1 = model.get_person(pid1);
     auto& p2 = model.get_person(pid2);
 
-    p1.set_assigned_location(mio::abm::ActivityType::School, school_id, model.get_id());
-    p2.set_assigned_location(mio::abm::ActivityType::School, school_id, model.get_id());
+    p1.set_assigned_location(mio::abm::ActivityType::Education, school_id, model.get_id());
+    p2.set_assigned_location(mio::abm::ActivityType::Education, school_id, model.get_id());
     p1.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p2.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p1.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
@@ -527,8 +603,8 @@ TEST_F(TestModel, reachCapacity)
     auto p2 = add_test_person(model, home_id, mio::abm::ActivityType::Home, age_group_5_to_14);
 
     // Assign both persons to School and Home.
-    model.get_person(p1).set_assigned_location(mio::abm::ActivityType::School, school_id, 0);
-    model.get_person(p2).set_assigned_location(mio::abm::ActivityType::School, school_id, 0);
+    model.get_person(p1).set_assigned_location(mio::abm::ActivityType::Education, school_id, 0);
+    model.get_person(p2).set_assigned_location(mio::abm::ActivityType::Education, school_id, 0);
     model.get_person(p1).set_assigned_location(mio::abm::ActivityType::Home, home_id, 0);
     model.get_person(p2).set_assigned_location(mio::abm::ActivityType::Home, home_id, 0);
 
@@ -710,8 +786,8 @@ TEST_F(TestModel, checkParameterConstraints)
         mio::ParameterDistributionUniform(1.0, 1.0);
     params.get<mio::abm::GotoWorkTimeMinimum>()[age_group_35_to_59]                      = mio::abm::hours(4);
     params.get<mio::abm::GotoWorkTimeMaximum>()[age_group_35_to_59]                      = mio::abm::hours(8);
-    params.get<mio::abm::GotoSchoolTimeMinimum>()[age_group_0_to_4]                      = mio::abm::hours(3);
-    params.get<mio::abm::GotoSchoolTimeMaximum>()[age_group_0_to_4]                      = mio::abm::hours(6);
+    params.get<mio::abm::GotoEducationTimeMinimum>()[age_group_0_to_4]                   = mio::abm::hours(3);
+    params.get<mio::abm::GotoEducationTimeMaximum>()[age_group_0_to_4]                   = mio::abm::hours(6);
     params.get<mio::abm::InfectionRateFromViralShed>()[mio::abm::VirusVariant::Wildtype] = 0.1;
     params.get<mio::abm::MaskProtection>()[mio::abm::MaskType::Community]                = 0.5;
     params.get<mio::abm::MaskProtection>()[mio::abm::MaskType::FFP2]                     = 0.6;
@@ -799,13 +875,16 @@ TEST_F(TestModel, checkParameterConstraints)
     params.get<mio::abm::GotoWorkTimeMinimum>()[age_group_35_to_59] = mio::abm::hours(4);
     params.get<mio::abm::GotoWorkTimeMaximum>()[age_group_35_to_59] = mio::abm::hours(30);
     EXPECT_TRUE(params.check_constraints());
-    params.get<mio::abm::GotoWorkTimeMaximum>()[age_group_35_to_59] = mio::abm::hours(8);
-    params.get<mio::abm::GotoSchoolTimeMinimum>()[age_group_0_to_4] = mio::abm::hours(30);
+    params.get<mio::abm::GotoWorkTimeMaximum>()[age_group_35_to_59]    = mio::abm::hours(8);
+    params.get<mio::abm::GotoEducationTimeMinimum>()[age_group_0_to_4] = mio::abm::hours(30);
     EXPECT_TRUE(params.check_constraints());
-    params.get<mio::abm::GotoSchoolTimeMinimum>()[age_group_0_to_4] = mio::abm::hours(3);
-    params.get<mio::abm::GotoSchoolTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(30);
+    params.get<mio::abm::GotoEducationTimeMinimum>()[age_group_0_to_4] = mio::abm::hours(3);
+    params.get<mio::abm::GotoEducationTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(30);
     EXPECT_TRUE(params.check_constraints());
-    params.get<mio::abm::GotoSchoolTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(6);
+    params.get<mio::abm::GotoEducationTimeMaximum>()[age_group_0_to_4] = mio::abm::hours(6);
+    params.get<mio::abm::UniversityProportion>()[age_group_0_to_4]     = -0.2;
+    EXPECT_TRUE(params.check_constraints());
+    params.get<mio::abm::UniversityProportion>()[age_group_0_to_4] = 0.1;
 
     params.get<mio::abm::InfectionRateFromViralShed>()[mio::abm::VirusVariant::Wildtype] = -0.1;
     EXPECT_TRUE(params.check_constraints());
@@ -898,7 +977,7 @@ TEST_F(TestModel, mobilityRulesWithAppliedNPIs)
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
-    p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::School, school_id, model.get_id());
+    p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::Education, school_id, model.get_id());
     p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
     p_no_mask.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p_no_mask.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
@@ -1014,7 +1093,7 @@ TEST_F(TestModel, mobilityTripWithAppliedNPIs)
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p_compliant_go_to_work.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
-    p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::School, school_id, model.get_id());
+    p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::Education, school_id, model.get_id());
     p_compliant_go_to_school.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
     p_no_mask.set_assigned_location(mio::abm::ActivityType::Work, work_id, model.get_id());
     p_no_mask.set_assigned_location(mio::abm::ActivityType::Home, home_id, model.get_id());
@@ -1047,12 +1126,11 @@ TEST_F(TestModel, mobilityTripWithAppliedNPIs)
     // Using trip list
     mio::abm::TripList& trip_list = model.get_trip_list();
     mio::abm::Trip trip1(p_compliant_go_to_work.get_id(), t, work_id, mio::abm::ActivityType::Work);
-    mio::abm::Trip trip2(p_compliant_go_to_school.get_id(), t, school_id, mio::abm::ActivityType::School);
+    mio::abm::Trip trip2(p_compliant_go_to_school.get_id(), t, school_id, mio::abm::ActivityType::Education);
     mio::abm::Trip trip3(p_no_mask.get_id(), t, work_id, mio::abm::ActivityType::Work);
     mio::abm::Trip trip4(p_no_test.get_id(), t, work_id, mio::abm::ActivityType::Work);
     mio::abm::Trip trip5(p_no_isolation.get_id(), t, work_id, mio::abm::ActivityType::Work);
     trip_list.add_trips({trip1, trip2, trip3, trip4, trip5});
-    model.use_mobility_rules(false);
     model.evolve(t, dt);
 
     // The complied person is allowed to be at work and wear the required mask

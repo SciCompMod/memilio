@@ -26,6 +26,7 @@
 #include "abm/location.h"
 #include "abm/person_id.h"
 #include "memilio/utils/random_number_generator.h"
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -50,13 +51,14 @@ Person::Person(mio::RandomNumberGenerator& rng, LocationType location_type, Acti
     , m_cells{0}
     , m_last_transport_mode(TransportMode::Unknown)
     , m_test_results({TestType::Count}, TestResult())
-    , m_assigned_location_model_ids((int)LocationType::Count)
+    , m_assigned_location_model_ids((uint32_t)ActivityType::Count)
     , m_person_id(person_id)
 {
-    m_random_workgroup        = UniformDistribution<ScalarType>::get_instance()(rng);
-    m_random_schoolgroup      = UniformDistribution<ScalarType>::get_instance()(rng);
-    m_random_goto_work_hour   = UniformDistribution<ScalarType>::get_instance()(rng);
-    m_random_goto_school_hour = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_workgroup           = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_educationgroup      = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_goto_work_hour      = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_goto_education_hour = UniformDistribution<ScalarType>::get_instance()(rng);
+    m_random_universitygroup     = UniformDistribution<ScalarType>::get_instance()(rng);
 }
 
 Person::Person(const Person& other, PersonId person_id)
@@ -123,11 +125,20 @@ void Person::set_assigned_location(ActivityType activity_type, LocationId id, in
     m_assigned_location_model_ids[static_cast<uint32_t>(activity_type)].push_back(model_id);
 }
 
+bool Person::has_assigned_location(ActivityType activity_type) const
+{
+    return !m_assigned_locations[static_cast<uint32_t>(activity_type)].empty();
+}
+
 std::pair<LocationId, int> Person::get_assigned_location(ActivityType activity_type,
                                                          PersonalRandomNumberGenerator& rng) const
 {
-    size_t index = UniformIntDistribution<size_t>::get_instance()(
-        rng, size_t(0), m_assigned_locations[static_cast<uint32_t>(activity_type)].size() - 1);
+    assert(has_assigned_location(activity_type) && "Person has no assigned Location of the given ActivityType.");
+    size_t index = 0;
+    if (m_assigned_locations[static_cast<uint32_t>(activity_type)].size() > 1) {
+        index = UniformIntDistribution<size_t>::get_instance()(
+            rng, size_t(0), m_assigned_locations[static_cast<uint32_t>(activity_type)].size() - 1);
+    }
     return {m_assigned_locations[static_cast<uint32_t>(activity_type)][index],
             m_assigned_location_model_ids[static_cast<uint32_t>(activity_type)][index]};
 }
@@ -146,18 +157,24 @@ TimeSpan Person::get_go_to_work_time(const Parameters& params) const
     return minimum_goto_work_time + seconds(seconds_after_minimum);
 }
 
-TimeSpan Person::get_go_to_school_time(const Parameters& params) const
+TimeSpan Person::get_go_to_education_time(const Parameters& params) const
 {
-    TimeSpan minimum_goto_school_time = params.get<GotoSchoolTimeMinimum>()[m_age];
-    TimeSpan maximum_goto_school_time = params.get<GotoSchoolTimeMaximum>()[m_age];
-    int timeSlots                     = (maximum_goto_school_time.seconds() - minimum_goto_school_time.seconds());
-    int seconds_after_minimum         = int(timeSlots * m_random_goto_school_hour);
-    return minimum_goto_school_time + seconds(seconds_after_minimum);
+    TimeSpan minimum_goto_education_time = params.get<GotoEducationTimeMinimum>()[m_age];
+    TimeSpan maximum_goto_education_time = params.get<GotoEducationTimeMaximum>()[m_age];
+    int timeSlots             = (maximum_goto_education_time.seconds() - minimum_goto_education_time.seconds());
+    int seconds_after_minimum = int(timeSlots * m_random_goto_education_hour);
+    return minimum_goto_education_time + seconds(seconds_after_minimum);
 }
 
-bool Person::goes_to_school(TimePoint t, const Parameters& params) const
+bool Person::goes_to_education(TimePoint t, const Parameters& params) const
 {
-    return m_random_schoolgroup < params.get<SchoolRatio>().get_matrix_at(SimulationTime<ScalarType>(t.days()))[0];
+    return m_random_educationgroup <
+           params.get<EducationRatio>().get_matrix_at(SimulationTime<ScalarType>(t.days()))[0];
+}
+
+bool Person::goes_to_university(const Parameters& params) const
+{
+    return m_random_universitygroup < params.get<UniversityProportion>()[m_age];
 }
 
 void Person::remove_quarantine()

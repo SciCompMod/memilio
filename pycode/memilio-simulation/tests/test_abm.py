@@ -21,6 +21,7 @@
 import unittest
 
 import numpy as np
+import pickle
 
 import memilio.simulation as mio
 import memilio.simulation.abm as abm
@@ -103,7 +104,6 @@ class TestAbm(unittest.TestCase):
             [abm.Trip(abm.PersonId(0), abm.TimePoint(0) + abm.hours(8), social_event_id, abm.ActivityType.Recreation), abm.Trip(abm.PersonId(1), abm.TimePoint(0) + abm.hours(8), work_id, abm.ActivityType.Work)])
 
         model.trip_list = trip_list
-        model.use_mobility_rules = False
         self.assertEqual(model.trip_list.num_trips(), 2)
 
         # vaccination
@@ -115,6 +115,16 @@ class TestAbm(unittest.TestCase):
         # run
         t1 = t0 + abm.days(1)
         sim.advance(t1)
+
+    def test_pickle(self):
+        """ verify that pickling the model is possible. does not guarantee correctness of pickling """
+        model = abm.Model(num_age_groups)
+        model.add_location(abm.LocationType.Home)
+
+        data = pickle.dumps(model)
+        pickle_test = pickle.loads(data)
+
+        self.assertEqual(len(pickle_test.locations), 2)  # cemetary + new loc
 
 
 if __name__ == '__main__':

@@ -37,6 +37,7 @@
 #include "memilio/utils/logging.h"
 #include "memilio/utils/random_number_generator.h"
 #include "memilio/utils/stl_util.h"
+#include "abm/mobility_rules.h"
 
 #include <bitset>
 #include <cstddef>
@@ -68,12 +69,18 @@ public:
     /**
      * @brief Create a Model.
      * @param[in] num_agegroups The number of AgeGroup%s in the simulated Model. Must be less than MAX_NUM_AGE_GROUPS.
+     * @param[in] mobility_rules The mobility rules used in the Model.
+     * @param[in] id The ID of the Model. Only relevant for Graph-ABM.
      */
-    Model(size_t num_agegroups, int id = 0)
+    Model(size_t num_agegroups,
+          std::vector<MobilityRuleType> mobility_rules =
+              std::vector<MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital, &go_to_icu,
+                                            &go_to_school, &go_to_work, &go_to_shop, &go_to_recreation},
+          int id = 0)
         : parameters(num_agegroups)
         , m_id(id)
         , m_trip_list()
-        , m_use_mobility_rules(true)
+        , m_mobility_rules(mobility_rules)
         , m_cemetery_id(add_location(LocationType::Cemetery))
         , m_person_ids_equal_index(true)
     {
@@ -84,11 +91,15 @@ public:
      * @brief Create a Model.
      * @param[in] params Initial simulation parameters.
      */
-    Model(const Parameters& params, int id = 0)
+    Model(const Parameters& params,
+          std::vector<MobilityRuleType> mobility_rules =
+              std::vector<MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital, &go_to_icu,
+                                            &go_to_school, &go_to_work, &go_to_shop, &go_to_recreation},
+          int id = 0)
         : parameters(params.get_num_groups())
         , m_id(id)
         , m_trip_list()
-        , m_use_mobility_rules(true)
+        , m_mobility_rules(mobility_rules)
         , m_cemetery_id(add_location(LocationType::Cemetery))
         , m_person_ids_equal_index(true)
     {
@@ -111,7 +122,6 @@ public:
         , m_has_locations(other.m_has_locations)
         , m_testing_strategy(other.m_testing_strategy)
         , m_trip_list(other.m_trip_list)
-        , m_use_mobility_rules(other.m_use_mobility_rules)
         , m_mobility_rules(other.m_mobility_rules)
         , m_cemetery_id(other.m_cemetery_id)
         , m_rng(other.m_rng)
@@ -138,7 +148,6 @@ public:
         obj.add_element("location_types", m_has_locations.to_ulong());
         obj.add_element("testing_strategy", m_testing_strategy);
         obj.add_element("trip_list", m_trip_list);
-        obj.add_element("use_mobility_rules", m_use_mobility_rules);
         obj.add_element("cemetery_id", m_cemetery_id);
         obj.add_element("rng", m_rng);
     }
@@ -154,28 +163,28 @@ public:
         auto params              = obj.expect_element("parameters", Tag<Parameters>{});
         auto persons             = obj.expect_list("persons", Tag<Person>{});
         auto locations           = obj.expect_list("locations", Tag<Location>{});
-        auto activeness_statuses = obj.expect_list("activeness_statuses", Tag<bool>{});
+        auto activeness_statuses = obj.expect_list("activeness_statuses", Tag<char>{});
         auto location_types      = obj.expect_element("location_types", Tag<unsigned long>{});
+        auto testing_strategy    = obj.expect_element("testing_strategy", Tag<TestingStrategy>{});
         auto trip_list           = obj.expect_element("trip_list", Tag<TripList>{});
-        auto use_mobility_rules  = obj.expect_element("use_mobility_rules", Tag<bool>{});
         auto cemetery_id         = obj.expect_element("cemetery_id", Tag<LocationId>{});
         auto rng                 = obj.expect_element("rng", Tag<RandomNumberGenerator>{});
         return apply(
             io,
             [](auto&& params_, auto&& persons_, auto&& locations_, auto&& activeness_statuses_, auto&& location_types_,
-               auto&& trip_list_, auto&& use_mobility_rules_, auto&& cemetery_id_, auto&& rng_) {
+               auto&& testing_strategy_, auto&& trip_list_, auto&& cemetery_id_, auto&& rng_) {
                 Model model{params_};
                 model.m_persons.assign(persons_.cbegin(), persons_.cend());
                 model.m_locations.assign(locations_.cbegin(), locations_.cend());
                 model.m_activeness_statuses.assign(activeness_statuses_.cbegin(), activeness_statuses_.cend());
-                model.m_has_locations      = location_types_;
-                model.m_trip_list          = trip_list_;
-                model.m_use_mobility_rules = use_mobility_rules_;
-                model.m_cemetery_id        = cemetery_id_;
-                model.m_rng                = rng_;
+                model.m_has_locations    = location_types_;
+                model.m_testing_strategy = testing_strategy_;
+                model.m_trip_list        = trip_list_;
+                model.m_cemetery_id      = cemetery_id_;
+                model.m_rng              = rng_;
                 return model;
             },
-            params, persons, locations, activeness_statuses, location_types, trip_list, use_mobility_rules, cemetery_id,
+            params, persons, locations, activeness_statuses, location_types, testing_strategy, trip_list, cemetery_id,
             rng);
     }
 
@@ -288,15 +297,6 @@ public:
     TripList& get_trip_list();
 
     const TripList& get_trip_list() const;
-
-    /**
-     * @brief Decide if mobility rules (like go to school/work) are used or not;
-     * The mobility rules regarding hospitalization/ICU/quarantine are always used.
-     * @param[in] param If true uses the mobility rules for changing location to school/work etc., else only the rules
-     * regarding hospitalization/ICU/quarantine.
-     */
-    void use_mobility_rules(bool param);
-    bool use_mobility_rules() const;
 
     /**
     * @brief Check if at least one Location with a specified LocationType exists.
@@ -702,7 +702,6 @@ protected:
         m_has_locations; ///< Flags for each LocationType, set if a Location of that type exists.
     TestingStrategy m_testing_strategy; ///< List of TestingScheme%s that are checked for testing.
     TripList m_trip_list; ///< List of all Trip%s the Person%s do.
-    bool m_use_mobility_rules; ///< Whether mobility rules are considered.
     std::vector<MobilityRuleType> m_mobility_rules; ///< Rules that govern the mobility between Location%s.
     LocationId m_cemetery_id; // Central cemetery for all dead persons.
     RandomNumberGenerator m_rng; ///< Global random number generator
