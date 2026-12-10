@@ -115,7 +115,11 @@ def run_ode_secir_parameter_study():
 
     study = osecir.GraphParameterStudy(
         graph, t0=0, tmax=10, dt=0.5, num_runs=3)
-    study.run(handle_result)
+
+    # Run the study with the stage-aligned Runge-Kutta scheme
+    integrator = mio.RKIntegratorCore()
+    integrator.set_stage_recording(True)
+    study.run(handle_result, integrator)
 
 
 if __name__ == "__main__":

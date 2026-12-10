@@ -26,6 +26,9 @@
 #include "memilio/utils/flow.h"
 #include "memilio/utils/type_list.h" // IWYU pragma: keep for easier flow definitions
 
+#include <utility>
+#include <vector>
+
 namespace mio
 {
 
@@ -204,6 +207,25 @@ public:
         return index_of_type_v<Flow<Source, Target>, Flows>;
     }
 
+    /**
+     * @brief Flat population indices of the source and target compartment of each flow.
+     * @return A vector with one entry per flat flow index (see get_flat_flow_index), containing the flat indices
+     * (see Populations::get_flat_index) of the source and the target compartment of that flow.
+     */
+    std::vector<std::pair<size_t, size_t>> get_flow_source_target_indices() const
+    {
+        std::vector<std::pair<size_t, size_t>> indices(static_cast<size_t>(m_flow_values.size()));
+        if constexpr (std::is_same_v<FlowIndex, Index<>>) {
+            get_flow_source_target_indices_impl(indices, Index<>{});
+        }
+        else {
+            for (FlowIndex I : reduce_index<FlowIndex>(this->populations.size())) {
+                get_flow_source_target_indices_impl(indices, I);
+            }
+        }
+        return indices;
+    }
+
 private:
     mutable Eigen::VectorX<FP> m_flow_values; ///< Cache to avoid allocation in get_derivatives (using get_flows).
 
@@ -231,6 +253,26 @@ private:
         // handle next flow (if there is one)
         if constexpr (I + 1 < Flows::size()) {
             get_rhs_impl<I + 1>(flows, rhs, index);
+        }
+    }
+
+    /**
+     * @brief Set source and target population indices of all flows for a given index.
+     * Uses recursion, which is resolved at compile time depending on the Flows.
+     * @param[in, out] indices Source and target indices per flat flow index
+     * @param[in] index The subpopulation, e.g., an age group, for which the indices of all flows are set.
+     * @tparam I The index of a flow in FlowChart.
+     */
+    template <size_t I = 0>
+    void get_flow_source_target_indices_impl(std::vector<std::pair<size_t, size_t>>& indices,
+                                             const FlowIndex& index) const
+    {
+        using Flow                                                      = type_at_index_t<I, Flows>;
+        indices[get_flat_flow_index<Flow::source, Flow::target>(index)] = {
+            this->populations.get_flat_index(extend_index<PopIndex>(index, (size_t)Flow::source)),
+            this->populations.get_flat_index(extend_index<PopIndex>(index, (size_t)Flow::target))};
+        if constexpr (I + 1 < Flows::size()) {
+            get_flow_source_target_indices_impl<I + 1>(indices, index);
         }
     }
 };

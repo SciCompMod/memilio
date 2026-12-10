@@ -24,6 +24,7 @@
 #include "memilio/io/epi_data.h"
 #include "memilio/io/result_io.h"
 #include "memilio/io/mobility_io.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/mobility/metapopulation_mobility_instant.h"
 #include "memilio/utils/logging.h"
 #include "memilio/utils/miompi.h"
@@ -277,8 +278,15 @@ int main()
     auto ensemble               = parameter_study.run(
         [](auto&& graph, ScalarType t0, ScalarType dt, size_t) {
             auto copy = graph;
-            return mio::make_sampled_graph_simulation<ScalarType, mio::osecir::Simulation<ScalarType>>(
+            auto sim  = mio::make_sampled_graph_simulation<ScalarType, mio::osecir::Simulation<ScalarType>>(
                 mio::osecir::draw_sample(copy), t0, dt, dt);
+            // compute the returning commuters with the stage-aligned Runge-Kutta scheme
+            for (auto& node : sim.get_graph().nodes()) {
+                auto core = std::make_unique<mio::RKIntegratorCore<ScalarType>>();
+                core->set_stage_recording(true);
+                node.property.get_simulation().set_integrator_core(std::move(core));
+            }
+            return sim;
         },
         [&](auto&& results_sim, auto&& run_id) {
             auto results_graph       = results_sim.get_graph();

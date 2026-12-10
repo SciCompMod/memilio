@@ -122,6 +122,16 @@ class Test_ParameterStudy(unittest.TestCase):
 
         self.assertEqual(handle_result_func.c, num_runs)
 
+        # run as graph with stage-aligned returns of commuters
+        integrator = mio.RKIntegratorCore()
+        integrator.set_stage_recording(True)
+        graphs = study.run(integrator)
+        self.assertEqual(len(graphs), num_runs)
+        node_integrator = graphs[0].get_node(0).property.integrator
+        self.assertTrue(node_integrator.is_recording_stages())
+        self.assertAlmostEqual(graphs[0].get_node(
+            0).property.result.get_last_time(), tmax)
+
         # run as single node
         def handle_single_result_func(sim, run_idx):
             """
