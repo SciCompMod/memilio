@@ -111,6 +111,9 @@ void Model::interaction(TimePoint t, TimeSpan dt)
 void Model::perform_mobility(TimePoint t, TimeSpan dt)
 {
     const uint32_t num_persons = static_cast<uint32_t>(m_persons.size());
+#ifdef MEMILIO_USE_JULIA_LIB
+    std::vector<int> persons_to_go_to_hospital(num_persons, 0);
+#endif
     PRAGMA_OMP(parallel for)
     for (uint32_t person_index = 0; person_index < num_persons; ++person_index) {
         if (m_activeness_statuses[person_index]) {
@@ -123,6 +126,10 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
 #ifdef MEMILIO_USE_JULIA_LIB
                 if (target_type == person.get_activity_type() && person.get_location_type() == LocationType::Hospital) {
                     return true; // person is in Hospital and stays there
+                }
+                if (person.get_location_type() == LocationType::Hospital && target_type != person.get_activity_type()) {
+                    // Person entered hospital
+                    persons_to_go_to_hospital[person_index] = 1;
                 }
 #endif
                 auto target = person.get_assigned_location(target_type, personal_rng);
@@ -190,6 +197,14 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
             }
         }
     }
+
+#ifdef MEMILIO_USE_JULIA_LIB
+    // Call julia hospital function three times a day and update incoming and outgoing persons
+    if ((t + dt).hour_of_day() == 6 || (t + dt).hour_of_day() == 14 || (t + dt).hour_of_day() == 22) {
+        // Call julia function
+        // Update outgoing persons
+    }
+#endif
 
     // check if a person makes a trip
     size_t num_trips = m_trip_list.num_trips();
