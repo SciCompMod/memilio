@@ -35,6 +35,7 @@
 
 #include <gtest/gtest.h>
 #include "boost/numeric/odeint/stepper/runge_kutta_cash_karp54.hpp"
+#include "utils.h"
 
 // Test confirms that default construction of an LCT model works.
 TEST(TestLCTSecir, simulateDefault)
@@ -609,8 +610,9 @@ TEST(TestLCTSecir, compareWithPreviousRunThreeGroups)
 // Test calculate_compartments with a TimeSeries that has an incorrect number of elements.
 TEST_F(ModelTestLCTSecir, testCalculatePopWrongSize)
 {
-    // Deactivate temporarily log output because an error is expected.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output because an error is expected.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     // TimeSeries has to have LctState::Count elements.
     size_t wrong_size = LctState::Count - 2;
     // Define TimeSeries with wrong_size elements.
@@ -625,15 +627,13 @@ TEST_F(ModelTestLCTSecir, testCalculatePopWrongSize)
     for (int i = 0; i < population.get_num_elements(); i++) {
         EXPECT_EQ(-1, population.get_last_value()[i]);
     }
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 //Check constraints of Parameters class.
 TEST(TestLCTSecir, testConstraintsParameters)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Check for exceptions of parameters.
     mio::lsecir::Parameters<ScalarType> parameters_lct(1);
@@ -746,16 +746,13 @@ TEST(TestLCTSecir, testConstraintsParameters)
     // Check with correct parameters.
     constraint_check = parameters_lct.check_constraints();
     EXPECT_FALSE(constraint_check);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // Check constraints of the Model setup.
 TEST(TestLCTSecir, testConstraintsModel)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     using InfState  = mio::lsecir::InfectionState;
     using LctState1 = mio::LctInfectionState<ScalarType, InfState, 1, 1, 1, 1, 1, 1, 1, 1>;
@@ -790,7 +787,7 @@ TEST(TestLCTSecir, testConstraintsModel)
     EXPECT_TRUE(constraint_check);
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // Check for valid Setup.
     model.populations[0] = 1000;

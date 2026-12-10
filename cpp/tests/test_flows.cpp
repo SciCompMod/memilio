@@ -24,6 +24,7 @@
 #include "ode_seir/infection_state.h"
 #include "ode_seir/model.h"
 #include "ode_seir/parameters.h"
+#include "utils.h"
 
 #include "gtest/gtest.h"
 
@@ -117,11 +118,11 @@ TEST(TestFlows, FlowSimulation)
     model.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(0.04);
     model.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat()[0].get_baseline().setConstant(10);
 
-    mio::set_log_level(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+    mio::LogLevelOverride llo(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
     model.check_constraints();
     auto seir = mio::simulate_flows<double, mio::oseir::Model<double>>(
         t0, tmax, dt, model, std::make_unique<mio::DefaultIntegratorCore<double>>());
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // verify results (computed using flows)
     auto results = seir[0].get_last_value();
@@ -161,11 +162,11 @@ TEST(TestFlows, CompareSimulations)
         model.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat();
     contact_matrix[0].get_baseline().setConstant(10);
 
-    mio::set_log_level(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+    mio::LogLevelOverride llo(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
     model.check_constraints();
     auto seir_sim_flows = simulate_flows(t0, tmax, dt, model);
     auto seir_sim       = simulate(t0, tmax, dt, model);
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     auto results_flows = seir_sim_flows[0].get_last_value();
     auto results       = seir_sim.get_last_value();
@@ -192,7 +193,8 @@ TEST(TestFlows, CompareSimulationsWithExternalChange)
     model.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(0.04);
     model.parameters.get<mio::oseir::ContactPatterns<double>>().get_cont_freq_mat()[0].get_baseline().setConstant(10);
 
-    mio::set_log_level(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+    mio::LogLevelOverride llo(mio::LogLevel::off); // Suppress log output of check_constraints and the Simulation.
+
     model.check_constraints();
     mio::FlowSimulation<double, mio::oseir::Model<double>> sim_flows(model, t0, dt);
     mio::Simulation<double, mio::oseir::Model<double>> sim(model, t0, dt);
@@ -209,7 +211,8 @@ TEST(TestFlows, CompareSimulationsWithExternalChange)
 
     sim_flows.advance(tmax);
     sim.advance(tmax);
-    mio::set_log_level(mio::LogLevel::warn);
+
+    llo.restore();
 
     // the flow simulation has to continue from the changed population, like the compartmental simulation
     auto results_flows = sim_flows.get_result().get_last_value();

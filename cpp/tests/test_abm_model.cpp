@@ -187,8 +187,10 @@ TEST_F(TestModel, getSubpopulationCombined)
     EXPECT_EQ(model.get_subpopulation_combined(t, mio::abm::InfectionState::InfectedNoSymptoms), 3);
 
     // A person currently located in another model (e.g. in a graph ABM) is not counted.
-    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34, mio::abm::InfectionState::InfectedNoSymptoms);
-    model.get_person(visitor).set_location( mio::abm::ActivityType::School, mio::abm::LocationType::School, school1, model.get_id() + 1);
+    auto visitor = add_test_person(model, school1, mio::abm::ActivityType::School, age_group_15_to_34,
+                                   mio::abm::InfectionState::InfectedNoSymptoms);
+    model.get_person(visitor).set_location(mio::abm::ActivityType::School, mio::abm::LocationType::School, school1,
+                                           model.get_id() + 1);
     EXPECT_EQ(model.get_subpopulation_combined_per_location_type(t, mio::abm::InfectionState::InfectedNoSymptoms,
                                                                  mio::abm::LocationType::School),
               2);
@@ -677,7 +679,7 @@ TEST_F(TestModelTestingCriteria, testAddingAndUpdatingAndRunningTestingSchemes)
  */
 TEST_F(TestModel, checkParameterConstraints)
 {
-    mio::set_log_level(mio::LogLevel::critical); // Suppress logging of errors since they are expected here
+    mio::LogLevelOverride llo(mio::LogLevel::critical); // Suppress logging of errors since they are expected here
     auto model  = mio::abm::Model(num_age_groups);
     auto params = model.parameters;
 
@@ -829,7 +831,6 @@ TEST_F(TestModel, checkParameterConstraints)
 
     params.get<mio::abm::LockdownDate>() = mio::abm::TimePoint(-2);
     EXPECT_TRUE(params.check_constraints());
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 /**

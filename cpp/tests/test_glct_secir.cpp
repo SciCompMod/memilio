@@ -31,6 +31,7 @@
 
 #include <gtest/gtest.h>
 #include "boost/numeric/odeint/stepper/runge_kutta_cash_karp54.hpp"
+#include "utils.h"
 
 // Test if the function eval_right_hand_side() is working using a hand calculated result.
 TEST(TestGLCTSecir, testEvalRightHandSide)
@@ -353,8 +354,8 @@ TEST_F(ModelTestGLCTSecir, compareWithPreviousRun)
 // Check constraints of Parameters class.
 TEST_F(ModelTestGLCTSecir, testConstraintsModel)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // --- Check correct setup. ---
     bool constraint_check = model->check_constraints();
@@ -403,8 +404,8 @@ TEST_F(ModelTestGLCTSecir, testConstraintsModel)
 // Check constraints of Parameters class.
 TEST_F(ModelTestGLCTSecir, testConstraintsParameters)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // --- Check correct setup. ---
     bool constraint_check = model->parameters.check_constraints();
@@ -557,16 +558,14 @@ TEST_F(ModelTestGLCTSecir, testConstraintsParameters)
     // --- Check with correct parameters. ---
     constraint_check = model->parameters.check_constraints();
     EXPECT_FALSE(constraint_check);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // Test calculate_compartments with a TimeSeries that has an incorrect number of elements.
 TEST_F(ModelTestGLCTSecir, testCalculatePopWrongSize)
 {
-    // Deactivate temporarily log output because an error is expected.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily because an error is expected.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     // TimeSeries has to have LctState::Count elements.
     size_t wrong_size = LctState::Count - 2;
     // Define TimeSeries with wrong_size elements.
@@ -581,8 +580,6 @@ TEST_F(ModelTestGLCTSecir, testCalculatePopWrongSize)
     for (int i = 0; i < population.get_num_elements(); i++) {
         EXPECT_EQ(-1, population.get_last_value()[i]);
     }
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestGLCTSecir, deathsPerSevere_flows)

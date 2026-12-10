@@ -25,6 +25,7 @@
 #include "memilio/utils/time_series.h"
 #include "memilio/math/euler.h"
 #include "load_test_data.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 
 class ModelTestOdeSeair : public testing::Test
@@ -174,8 +175,9 @@ TEST(TestOdeSeair, compareWithPreviousRun)
 
 // Test if check_constraints() work as expected.
 TEST(TestOdeSeair, testParameterConstraints)
-{ // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+{
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     mio::oseair::Parameters<double> parameters;
     double negative_value = -0.5;
@@ -233,7 +235,7 @@ TEST(TestOdeSeair, testParameterConstraints)
     parameters.get<mio::oseair::TimeRecoveredInv<double>>() = 0.;
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // Check with correct parameters.
     constraint_check = parameters.check_constraints();

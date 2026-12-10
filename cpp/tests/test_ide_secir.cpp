@@ -29,6 +29,7 @@
 #include "memilio/utils/logging.h"
 #include "memilio/config.h"
 #include "memilio/epidemiology/uncertain_matrix.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -391,8 +392,8 @@ TEST(IdeSecir, checkInitializations)
     EXPECT_EQ(4, sim4.get_model().get_initialization_method_compartments());
 
     // --- Case without fitting initialization method.
-    // Deactivate temporarily log output for next tests. Errors are expected here.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests. Errors are expected here.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     mio::TimeSeries<ScalarType> init_copy5(init);
     mio::isecir::Model model5(std::move(init_copy5), N, deaths, num_agegroups,
@@ -426,9 +427,6 @@ TEST(IdeSecir, checkInitializations)
 
     // Verify that initialization was possible but the result is not appropriate.
     EXPECT_EQ(-2, sim6.get_model().get_initialization_method_compartments());
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(IdeSecir, deathsPerSevere_flows)
@@ -522,7 +520,6 @@ TEST(IdeSecir, deathsPerSevere_flows)
     auto rec_no_severe_deaths_initial =
         result_no_severe_deaths.get_value(0)[(size_t)mio::isecir::InfectionState::Recovered];
     EXPECT_GT(rec_no_severe_deaths - rec_no_severe_deaths_initial, rec - rec_initial);
-    mio::set_log_level(mio::LogLevel::off);
 }
 
 // a) Test if the function check_constraints() of the class Model correctly reports errors in the model constraints.
@@ -530,8 +527,8 @@ TEST(IdeSecir, deathsPerSevere_flows)
 TEST(IdeSecir, testModelConstraints)
 {
     using Vec = mio::TimeSeries<ScalarType>::Vector;
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Set wrong initial data and use check_constraints().
     // Follow the same order as in check_constraints().
@@ -691,9 +688,6 @@ TEST(IdeSecir, testModelConstraints)
     EXPECT_FALSE(constraint_check);
 
     // --- The check_constraints() function of parameters is tested in its own test below. ---
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // a) Test if check_constraints() function of Parameters correctly reports wrongly set parameters.
@@ -704,8 +698,8 @@ TEST(IdeSecir, testParametersConstraints)
     // Create an object from the class Parameters.
     mio::isecir::Parameters parameters(num_agegroups);
 
-    // Deactivate temporarily log output for next tests as warnings are expected.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test as warnings are expected.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Set wrong parameters and test if check_constraints() reports them correctly.
     // Test in the same order as in check_constraints().
@@ -827,9 +821,6 @@ TEST(IdeSecir, testParametersConstraints)
     parameters.set<mio::isecir::Seasonality>(0.1);
     constraint_check = parameters.check_constraints();
     EXPECT_FALSE(constraint_check);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // The idea of this test is to check whether the proportion between Recovered and Dead is as expected

@@ -808,7 +808,7 @@ TEST(TestOdeSECIRTS, read_confirmed_cases)
 
 TEST(TestOdeSECIRTS, set_divi_data_invalid_dates)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
     auto model = mio::osecirts::Model<double>(1);
     model.populations.array().setConstant(1);
     auto model_vector = std::vector<mio::osecirts::Model<double>>{model};
@@ -818,7 +818,6 @@ TEST(TestOdeSECIRTS, set_divi_data_invalid_dates)
     // Assure that populations is the same as before.
     EXPECT_THAT(print_wrap(model_vector[0].populations.array().cast<double>()),
                 MatrixNear(print_wrap(model.populations.array().cast<double>()), 1e-10, 1e-10));
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRTS, set_confirmed_cases_data_with_ICU)
@@ -1177,7 +1176,7 @@ TEST(TestOdeSECIRTS, set_vaccination_data_not_avail)
 
 TEST(TestOdeSECIRTS, set_vaccination_data_min_date_not_avail)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // create model
     const auto num_age_groups = 1;
@@ -1208,8 +1207,6 @@ TEST(TestOdeSECIRTS, set_vaccination_data_min_date_not_avail)
             EXPECT_NEAR(booster_vacc, 0.0, 1e-10);
         }
     }
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 #endif
@@ -1373,7 +1370,8 @@ TEST(TestOdeSECIRTS, check_constraints_parameters)
     auto model = mio::osecirts::Model<double>(1);
     ASSERT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::osecirts::Seasonality<double>>(-0.2);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
 
@@ -1514,7 +1512,6 @@ TEST(TestOdeSECIRTS, check_constraints_parameters)
 
     model.parameters.set<mio::osecirts::InfectiousnessNewVariant<double>>(2.0);
     ASSERT_EQ(model.parameters.check_constraints(), 0);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRTS, apply_constraints_parameters)
@@ -1524,7 +1521,7 @@ TEST(TestOdeSECIRTS, apply_constraints_parameters)
     auto indx_agegroup     = mio::AgeGroup(0);
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::osecirts::Seasonality<double>>(-0.2);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
@@ -1670,8 +1667,6 @@ TEST(TestOdeSECIRTS, apply_constraints_parameters)
     model.parameters.set<mio::osecirts::InfectiousnessNewVariant<double>>(-4);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_EQ(model.parameters.get<mio::osecirts::InfectiousnessNewVariant<double>>()[indx_agegroup], 1);
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRTS, apply_variant_function)

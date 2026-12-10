@@ -115,7 +115,7 @@ TEST(TestSaveResult, save_result)
 
 TEST(TestSaveResult, save_result_with_params)
 {
-    mio::set_log_level(mio::LogLevel::err); // suppress warnings because this is inevatible here
+    mio::LogLevelOverride llo(mio::LogLevel::err); // suppress warnings because this is inevatible here
     // set up parameter study
     double t0           = 0;
     double tmax         = 100;
@@ -518,7 +518,7 @@ TEST(TestSaveResult, save_edges)
 
 TEST(TestSaveEdges, save_edges_empty_ts)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
     std::vector<mio::TimeSeries<double>> results;
 
     const auto num_elements = 2;
