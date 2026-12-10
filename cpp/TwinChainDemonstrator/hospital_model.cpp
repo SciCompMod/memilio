@@ -39,7 +39,7 @@ int main()
     auto home1    = model.add_location(mio::abm::LocationType::Home);
     auto home2    = model.add_location(mio::abm::LocationType::Home);
     auto hospital = model.add_location(mio::abm::LocationType::Hospital);
-    auto office   = model.add_location(mio::abm::LocationType::Office);
+    auto office   = model.add_location(mio::abm::LocationType::Work);
     // Add 10 persons and assign them to homes
     for (int i = 0; i < 10; ++i) {
         // Assign have of the persons to home1 and the other half to home2
@@ -48,7 +48,7 @@ int main()
         person.set_assigned_location(mio::abm::ActivityType::Home, i < 5 ? home1 : home2, model.get_id());
         // Assign all persons the hospital as their hospital location
         person.set_assigned_location(mio::abm::ActivityType::Hospital, hospital, model.get_id());
-        // Assign every second person to the office as work place and the others to the hospital as work place
+        // Assign every second person to the other work place and the others to the hospital as work place
         person.set_assigned_location(mio::abm::ActivityType::Work, i % 2 == 0 ? office : hospital, model.get_id());
     }
     auto sim = mio::abm::Simulation(mio::abm::TimePoint(0), std::move(model));

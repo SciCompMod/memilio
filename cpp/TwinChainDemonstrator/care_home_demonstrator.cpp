@@ -88,8 +88,8 @@ std::string ActivityTypeToString(mio::abm::ActivityType type)
         return "Home";
     case mio::abm::ActivityType::Work:
         return "Work";
-    case mio::abm::ActivityType::School:
-        return "School";
+    case mio::abm::ActivityType::Education:
+        return "Education";
     case mio::abm::ActivityType::Hospital:
         return "Hospital";
     case mio::abm::ActivityType::Recreation:
