@@ -108,39 +108,39 @@ std::string ActivityTypeToString(mio::abm::ActivityType type)
 void write_custom_log_to_file(const mio::History<mio::DataWriterToMemory, CustomLogger>& history,
                               const std::string& filename, const mio::abm::Simulation<mio::abm::Model>& sim)
 {
-    mio::unused(history, filename, sim);
-    // auto& log = std::get<0>(history.get_log());
-    // std::ofstream outfile(filename);
-    // outfile << "Time,Tau,LocationType,LocationId,ActivityType,PersonId,InfectionState,ViralShed,InfectionHistory"
-    //         << std::endl;
-    // for (size_t t = 0; t < log.size(); ++t) {
-    //     for (size_t p = 0; p < log[t].size(); ++p) {
-    //         auto entry = log[t][p];
-    //         if (t > 0 && std::get<1>(entry) == mio::abm::LocationType::Work &&
-    //             std::get<1>(log[t - 1][p]) != mio::abm::LocationType::Work) {
-    //             outfile << t << "," << (17 - (t % 24)) << "," << LocationTypeToString(std::get<1>(entry)) << ","
-    //                     << std::get<0>(entry) << "," << ActivityTypeToString(std::get<2>(entry)) << ","
-    //                     << std::get<3>(entry).get() << "," << static_cast<int>(std::get<4>(entry));
-    //             if (std::get<4>(entry) != mio::abm::InfectionState::Susceptible) {
-    //                 const auto& infection_course =
-    //                     sim.get_model().get_person(std::get<3>(entry)).get_infection().get_infection_course();
-    //                 outfile << ",[";
-    //                 for (size_t i = 0; i < infection_course.size(); ++i) {
-    //                     outfile << "(" << infection_course[i].first.hours() << ","
-    //                             << static_cast<int>(infection_course[i].second) << ")";
-    //                     if (i < infection_course.size() - 1) {
-    //                         outfile << ",";
-    //                     }
-    //                 }
-    //                 outfile << "]";
-    //             }
-    //             else {
-    //                 outfile << ",[]";
-    //             }
-    //             outfile << std::endl;
-    //         }
-    //     }
-    // }
+    auto& log = std::get<0>(history.get_log());
+    std::ofstream outfile(filename);
+    outfile << "Time,Tau,LocationType,LocationId,ActivityType,PersonId,InfectionState,ViralShed,InfectionHistory"
+            << std::endl;
+    for (size_t t = 0; t < log.size(); ++t) {
+        for (size_t p = 0; p < log[t].size(); ++p) {
+            auto entry = log[t][p];
+            if (t > 0 && std::get<1>(entry) == mio::abm::LocationType::Work &&
+                std::get<1>(log[t - 1][p]) != mio::abm::LocationType::Work) {
+                outfile << t << "," << (17 - (t % 24)) << "," << LocationTypeToString(std::get<1>(entry)) << ","
+                        << std::get<0>(entry) << "," << ActivityTypeToString(std::get<2>(entry)) << ","
+                        << std::get<3>(entry).get() << "," << static_cast<int>(std::get<4>(entry)) << ","
+                        << std::get<5>(entry);
+                if (std::get<4>(entry) != mio::abm::InfectionState::Susceptible) {
+                    const auto& infection_course =
+                        sim.get_model().get_person(std::get<3>(entry)).get_infection().get_infection_course();
+                    outfile << ",[";
+                    for (size_t i = 0; i < infection_course.size(); ++i) {
+                        outfile << "(" << infection_course[i].first.hours() << ","
+                                << static_cast<int>(infection_course[i].second) << ")";
+                        if (i < infection_course.size() - 1) {
+                            outfile << ",";
+                        }
+                    }
+                    outfile << "]";
+                }
+                else {
+                    outfile << ",[]";
+                }
+                outfile << std::endl;
+            }
+        }
+    }
 }
 
 int main(int /*argc*/, char* argv[])
@@ -223,21 +223,19 @@ int main(int /*argc*/, char* argv[])
         Eigen::Index(mio::abm::InfectionState::Count)};
     mio::History<mio::DataWriterToMemory, CustomLogger> historyCustom;
 
-    mio::unused(tmax, sim, historyTimeSeries, historyCustom);
     // Run the simulation until tmax with the history object.
     sim.advance(tmax, historyTimeSeries, historyCustom);
 
-    auto outpath = mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator"));
+    write_custom_log_to_file(
+        historyCustom,
+        (mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator"))) / "output.csv", sim);
 
-    // write_custom_log_to_file(
-    //     historyCustom, (mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator"))), sim);
-
-    // // Write results to a file. Also print the filepath to make it easier to find
-    // auto outpath = mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "history.txt";
-    // std::ofstream outfile(outpath);
-    // std::get<0>(historyTimeSeries.get_log())
-    //     .print_table(outfile, {"S", "E", "I_NS", "I_Sy", "I_Sev", "I_Crit", "R", "D"}, 7, 4);
-    // std::cout << "Results written to " << outpath << std::endl;
+    // Write results to a file. Also print the filepath to make it easier to find
+    auto outpath = mio::create_directories_or_exit(mio::example_results_dir("care_home_demonstrator")) / "history.txt";
+    std::ofstream outfile(outpath);
+    std::get<0>(historyTimeSeries.get_log())
+        .print_table(outfile, {"S", "E", "I_NS", "I_Sy", "I_Sev", "I_Crit", "R", "D"}, 7, 4);
+    std::cout << "Results written to " << outpath << std::endl;
 
     return 0;
 }
