@@ -111,9 +111,6 @@ void Model::interaction(TimePoint t, TimeSpan dt)
 void Model::perform_mobility(TimePoint t, TimeSpan dt)
 {
     const uint32_t num_persons = static_cast<uint32_t>(m_persons.size());
-#ifdef MEMILIO_USE_JULIA_LIB
-    std::vector<int> persons_to_go_to_hospital(num_persons, 0);
-#endif
     PRAGMA_OMP(parallel for)
     for (uint32_t person_index = 0; person_index < num_persons; ++person_index) {
         if (m_activeness_statuses[person_index]) {
@@ -132,8 +129,7 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
                     return true; // person is in Hospital and stays there
                 }
                 if (person.get_location_type() == LocationType::Hospital && target_type != person.get_activity_type()) {
-                    // Person entered hospital
-                    persons_to_go_to_hospital[person_index] = 1;
+                    // person enters hospital
                 }
 #endif
                 auto target = person.get_assigned_location(target_type, personal_rng);

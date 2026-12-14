@@ -47,6 +47,8 @@ struct PersonData
     id::Cint
     age_group::Cint
     activity_type::ActivityType.T
+    infection_history::Ptr{InfectionTuple}
+    history_len::Csize_t
 end
 
 Base.@ccallable function printint(n::Cint)::Cvoid
@@ -65,18 +67,16 @@ Base.@ccallable function struct_test(s::MyStruct)::Cint
     return s.a
 end
 
-Base.@ccallable function hospital_model(p::PersonData,
-    history::Ptr{InfectionTuple},
-    history_len::Csize_t,
-    time_of_day::Cint,
-)::Bool
-    println("Person id: $(p.id)")
-    flush(stdout)
-    if time_of_day >= 18
-        return true
-    else
-        return false
+Base.@ccallable function hospital_model(person_ptr::Ptr{PersonData}, num_persons::Csize_t, t::Cdouble)::Cvoid
+    num_persons == 0 && return nothing
+    persons = unsafe_wrap(Array, person_ptr, num_persons)  # Julia does not own the memory; C pointer is turned into Julia vector
+    for p in persons # get infection history for every agent. If the agent is susceptible, its history length is zero
+        history = p.history_len == 0 ? InfectionTuple[] :
+                  unsafe_wrap(Array, p.infection_history, p.history_len)
+        println("Person id: $(p.id), age group: $(p.age_group), activity type: $(p.activity_type), history: $(length(history))")
     end
+    flush(stdout)
+    return nothing
 end
 
 end # module JuliaTestPkg

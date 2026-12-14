@@ -23,6 +23,8 @@ struct InfectionTuple {
 struct PersonData {
     int id, age_group;
     uint32_t activity_type;
+    const InfectionTuple* infection_history;
+    size_t history_len;
 };
 
 void printint(int n);
@@ -30,7 +32,7 @@ float mean_of_two(int x, int y);
 
 int struct_test(MyStruct s);
 
-bool hospital_model(PersonData p, const InfectionTuple* infection_history, size_t history_len, int time_of_day);
+void hospital_model(const PersonData* persons, size_t num_persons, double t);
 
 #ifdef __cplusplus
 }
