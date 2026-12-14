@@ -1,0 +1,93 @@
+{
+  "model": "Mod. STAEformer (NPI embedding)",
+  "run": "staeformer_m_npi_embedding_90days",
+  "model_config": {
+    "num_nodes": 400,
+    "input_dim": 54,
+    "output_dim": 48,
+    "input_steps": 5,
+    "horizon": 90,
+    "input_embedding_dim": 54,
+    "adaptive_embedding_dim": 32,
+    "mobility_embedding_dim": 48,
+    "mobility_hidden_dim": 128,
+    "num_heads": 2,
+    "num_layers": 2,
+    "feedforward_dim": 256,
+    "dropout": 0.1,
+    "npi_hidden_dim": 16,
+    "npi_embedding_dim": 8
+  },
+  "model_inputs": {
+    "secir": "5 input days x 48 features, z-scored",
+    "npi": "Training z-scores and one shared MLP for the three (day, rate) pairs",
+    "mobility": "sample-specific unfiltered W_pre^(k), log(1 + W)"
+  },
+  "settings": {
+    "seed": 42,
+    "q": 5,
+    "train_ratio": 0.8,
+    "val_ratio": 0.1,
+    "batch_size": 10,
+    "max_epochs": 300,
+    "learning_rate": 0.001,
+    "adam_betas": [
+      0.9,
+      0.999
+    ],
+    "adam_eps": 1e-08,
+    "weight_decay": 0.001,
+    "lr_factor": 0.5,
+    "lr_patience": 8,
+    "lr_threshold": 0.0001,
+    "min_lr": 1e-05,
+    "early_stopping_patience": 20
+  },
+  "samples": {
+    "train": 800,
+    "val": 100,
+    "test": 100
+  },
+  "mobility_matrices": {
+    "train": 160,
+    "val": 20,
+    "test": 20
+  },
+  "split_backend": "utilities.data_split",
+  "normalization_backend": "utilities.normalization.normalize_splits",
+  "parameters": 3592054,
+  "trainable_parameters": 3592054,
+  "training": {
+    "best_epoch": 291,
+    "epochs_run": 300,
+    "best_validation_loss_normalized": 0.02770481500774622,
+    "training_time_s": 1537.8129889820702,
+    "mean_epoch_time_s": 5.124757375651194,
+    "peak_training_memory_mib": 1273.55908203125
+  },
+  "test": {
+    "mae_normalized": 0.027150721289217472,
+    "mae": 60.64182848339794,
+    "mse": 164860.26836966324,
+    "mape_percent": 3.9036326390512,
+    "relative_l2_percent": 2.330522213170839,
+    "mape_included_percent": 100.0
+  },
+  "runtime": {
+    "inference_time_ms": {
+      "mean": 2.3320353900392847,
+      "median": 2.3139769909903407,
+      "std": 0.035760142368713485
+    },
+    "peak_inference_memory_mib": 46.6455078125,
+    "mechanistic_time_s": 20.563,
+    "speed_up": 8817.619187011394
+  },
+  "weights": "/localdata1/gare_ti/memilio/architectures_trained_weights/best_staeformer_m_npi_embedding_90days.pth",
+  "normalization_stats": "/localdata1/gare_ti/memilio/architectures_trained_weights/normalization_stats_staeformer_m_npi_embedding_90days.npz",
+  "versions": {
+    "python": "3.12.3",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  }
+}

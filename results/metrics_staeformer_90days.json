@@ -1,0 +1,87 @@
+{
+  "model": "STAEformer",
+  "run": "staeformer_90days",
+  "model_config": {
+    "num_nodes": 400,
+    "input_dim": 48,
+    "input_steps": 5,
+    "horizon": 90,
+    "input_embedding_dim": 32,
+    "adaptive_embedding_dim": 32,
+    "num_heads": 4,
+    "num_layers": 2,
+    "feedforward_dim": 256,
+    "dropout": 0.1
+  },
+  "model_inputs": {
+    "secir": "5 input days x 48 features, z-scored",
+    "npi": "none",
+    "mobility": "none (only the adaptive embedding E_a)"
+  },
+  "settings": {
+    "seed": 42,
+    "q": 5,
+    "train_ratio": 0.8,
+    "val_ratio": 0.1,
+    "batch_size": 10,
+    "max_epochs": 300,
+    "learning_rate": 0.001,
+    "adam_betas": [
+      0.9,
+      0.999
+    ],
+    "adam_eps": 1e-08,
+    "weight_decay": 0.001,
+    "lr_factor": 0.5,
+    "lr_patience": 8,
+    "lr_threshold": 0.0001,
+    "min_lr": 1e-05,
+    "early_stopping_patience": 20
+  },
+  "samples": {
+    "train": 800,
+    "val": 100,
+    "test": 100
+  },
+  "mobility_matrices": {
+    "train": 160,
+    "val": 20,
+    "test": 20
+  },
+  "parameters": 1652224,
+  "trainable_parameters": 1652224,
+  "parameters_with_gradient": 1652224,
+  "training": {
+    "best_epoch": 47,
+    "epochs_run": 67,
+    "best_validation_loss_normalized": 0.14544794857501983,
+    "training_time_s": 303.1964095069561,
+    "mean_epoch_time_s": 4.524010024964809,
+    "peak_training_memory_mib": 714.93896484375
+  },
+  "test": {
+    "mae_normalized": 0.1494195878505707,
+    "mae": 345.23298211190144,
+    "mse": 4108422.861420348,
+    "mape_percent": 21.7442382985302,
+    "relative_l2_percent": 11.634100580355222,
+    "mape_included_percent": 100.0
+  },
+  "runtime": {
+    "inference_time_ms": {
+      "mean": 1.3752930720026295,
+      "median": 1.3738840352743864,
+      "std": 0.0056700183767235
+    },
+    "peak_inference_memory_mib": 36.60791015625,
+    "mechanistic_time_s": 20.563,
+    "speed_up": 14951.722231871088
+  },
+  "weights": "/localdata1/gare_ti/memilio/architectures_trained_weights/best_staeformer_90days.pth",
+  "normalization_stats": "/localdata1/gare_ti/memilio/architectures_trained_weights/normalization_stats_staeformer_90days.npz",
+  "versions": {
+    "python": "3.12.3",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  }
+}

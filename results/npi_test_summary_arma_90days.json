@@ -1,0 +1,31 @@
+{
+  "model": "ARMAConv",
+  "run": "arma_90days",
+  "test_mae_normalized": 0.0941419005393982,
+  "npi_shift": -1,
+  "npis_used": 265,
+  "kink_correlation": 0.3764244727505667,
+  "kink_amplitude_ratio": 0.08351061562358614,
+  "kink_mae_percent": 2.5805909170973833,
+  "kink_same_sign_share": 0.6113207547169811,
+  "timing_exact_share": 0.18867924528301888,
+  "timing_within_1_day_share": 0.49433962264150944,
+  "cf_samples": 85,
+  "cf_mean_abs_change_before_percent": 5.498722001822745,
+  "cf_mean_change_after_percent": 22.351597431159092,
+  "cf_share_larger_after": 1.0,
+  "response_w_h_days": [
+    7,
+    7
+  ],
+  "response_events": 171,
+  "response_events_total": 300,
+  "response_mae_1e-3_per_day": 31.494969239865465,
+  "response_nmae": 0.6609234906033721,
+  "response_slope": 0.34442198814777153,
+  "response_pearson": 0.7248595311461378,
+  "response_sign_agreement": 0.8011695906432749,
+  "check_sign_opposite_dc": 1.0,
+  "check_corr_R_dc": -0.9215832924780821,
+  "model_corr_R_dc": -0.46650049749042394
+}

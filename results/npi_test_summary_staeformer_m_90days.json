@@ -1,0 +1,31 @@
+{
+  "model": "Mod. STAEformer",
+  "run": "staeformer_m_90days",
+  "test_mae_normalized": 0.0287028755992651,
+  "npi_shift": -1,
+  "npis_used": 265,
+  "kink_correlation": 0.5197214127945846,
+  "kink_amplitude_ratio": 0.1305857190545724,
+  "kink_mae_percent": 2.456303934719212,
+  "kink_same_sign_share": 0.660377358490566,
+  "timing_exact_share": 0.2679245283018868,
+  "timing_within_1_day_share": 0.5584905660377358,
+  "cf_samples": 85,
+  "cf_mean_abs_change_before_percent": 1.9647662753437705,
+  "cf_mean_change_after_percent": 21.4172826245541,
+  "cf_share_larger_after": 1.0,
+  "response_w_h_days": [
+    7,
+    7
+  ],
+  "response_events": 171,
+  "response_events_total": 300,
+  "response_mae_1e-3_per_day": 21.477439535349106,
+  "response_nmae": 0.45070513321721956,
+  "response_slope": 0.555369518754481,
+  "response_pearson": 0.8990353054716544,
+  "response_sign_agreement": 0.9122807017543859,
+  "check_sign_opposite_dc": 1.0,
+  "check_corr_R_dc": -0.9215832924780821,
+  "model_corr_R_dc": -0.7129072452985582
+}

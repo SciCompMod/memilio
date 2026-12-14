@@ -1,0 +1,31 @@
+{
+  "model": "GCN",
+  "run": "gcn_90days",
+  "test_mae_normalized": 0.5418736934661865,
+  "npi_shift": -1,
+  "npis_used": 265,
+  "kink_correlation": 0.3480896204811969,
+  "kink_amplitude_ratio": 0.07069370421528572,
+  "kink_mae_percent": 2.5725518435160577,
+  "kink_same_sign_share": 0.5924528301886792,
+  "timing_exact_share": 0.19245283018867926,
+  "timing_within_1_day_share": 0.4830188679245283,
+  "cf_samples": 85,
+  "cf_mean_abs_change_before_percent": 10.426867429517321,
+  "cf_mean_change_after_percent": 19.353891866648794,
+  "cf_share_larger_after": 0.9647058823529412,
+  "response_w_h_days": [
+    7,
+    7
+  ],
+  "response_events": 171,
+  "response_events_total": 300,
+  "response_mae_1e-3_per_day": 37.57178239534648,
+  "response_nmae": 0.7884457158793147,
+  "response_slope": 0.1972815689968286,
+  "response_pearson": 0.5455822954466834,
+  "response_sign_agreement": 0.6900584795321637,
+  "check_sign_opposite_dc": 1.0,
+  "check_corr_R_dc": -0.9215832924780821,
+  "model_corr_R_dc": -0.33388977938954983
+}

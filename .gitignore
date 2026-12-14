@@ -291,3 +291,9 @@ docs/source/cppapi
 
 # Output directory from memilio examples
 example_results/
+
+
+/rest/
+/data/Germany/
+/results/
+/results_sec53/cache/*.npy

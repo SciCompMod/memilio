@@ -1,0 +1,35 @@
+% Benötigt \usepackage{booktabs}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+Quantity & Generated & Model \\
+\midrule
+Mean of $\varepsilon_{ij}$ & 0.0000 & 0.0000 \\
+Standard deviation of $\varepsilon_{ij}$ & 0.1439 & 0.1439 \\
+Mean of $|\varepsilon_{ij}|$ & 0.1171 & 0.1171 \\
+Share with $|\varepsilon_{ij}| = c$ [\%] & 4.55 & 4.55 \\
+KS distance to model (interior) & 0.0001 & -- \\
+\midrule
+Spearman correlation with reference (min.) & 0.9953 & -- \\
+Entries with $|\varepsilon_{ij}| > c$ & 0 & 0 \\
+Negative entries / new / lost non-zeros & 0 / 0 / 0 & 0 / 0 / 0 \\
+Variance share of row means of $\varepsilon_{ij}$ & 0.0026 & 0.0025 \\
+Variance share of column means of $\varepsilon_{ij}$ & 0.0025 & 0.0025 \\
+\midrule
+Relative change of outflow per district, RMS [\%] & 6.86 & 6.87 \\
+Relative change of inflow per district, RMS [\%] & 6.35 & 6.37 \\
+Outflow changes within $\pm 2$ SD [\%] & 95.7 & 95.4 \\
+Inflow changes within $\pm 2$ SD [\%] & 95.7 & 95.4 \\
+\midrule
+Relative change of total volume [\%] & $-0.04 \pm 0.45$ & $0.00 \pm 0.44$ \\
+\midrule
+$\Vert\tilde M - M\Vert_F / \Vert M\Vert_F$ & $0.1436 \pm 0.0088$ & $0.1439 \pm 0.0088$ \\
+\midrule
+$\Vert\tilde M^{(k)} - \tilde M^{(l)}\Vert_F / \Vert M\Vert_F$ & $0.2030 \pm 0.0130$ & $0.2035 \pm 0.0136$ \\
+\bottomrule
+\end{tabular}
+\caption{TODO (200 generated matrices; model: normal, clipped, $\sigma = 0.15$, $c = 0.3$)}
+\label{tab:mobility-perturbation}
+\end{table}

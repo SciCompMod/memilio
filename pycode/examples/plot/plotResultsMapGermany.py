@@ -22,14 +22,23 @@ import os.path
 
 import numpy as np
 import pandas as pd
+import os
 
 import memilio.epidata.getPopulationData as gpd
 import memilio.plot.plotMap as pm
 
 if __name__ == '__main__':
+    # the path: 
+    path = os.getcwd()
+    path_mem = (os.path.dirname(path))
+    path_pop = os.path.join(path,'data/Germany/pydata/county_current_population.json')
 
     files_input = {'Data set 1': 'pycode/examples/plot/Synthetic_data_counties_sh',
                    'Data set 2 (plot set 1 again...)': 'pycode/examples/plot/Synthetic_data_counties_sh'}
+    # files_input = {
+    # 'Data set 1': 'examples/plot/Synthetic_data_counties_sh',
+    # 'Data set 2 (plot set 1 again...)': 'examples/plot/Synthetic_data_counties_sh'
+    # }
     file_format = 'json'
     # Define age groups which will be considered through filtering
     # Keep keys and values as well as its assignment constant, remove entries
@@ -67,8 +76,7 @@ if __name__ == '__main__':
         if relative:
 
             try:
-                population = pd.read_json(
-                    'data/Germany/pydata/county_current_population.json')
+                population = pd.read_json(path_pop)
             # pandas>1.5 raise FileNotFoundError instead of ValueError
             except (ValueError, FileNotFoundError):
                 print("Population data was not found. Download it from the internet.")

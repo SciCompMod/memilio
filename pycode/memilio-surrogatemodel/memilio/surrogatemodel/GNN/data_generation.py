@@ -220,6 +220,25 @@ def get_compartment_factors():
     Recovered is taken from the remaining feasible proportion and susceptibles
     fill the residual.
     """
+    # p_susceptible = random.uniform(0.5, 0.99)
+    # remaining = 1 - p_susceptible
+    # p_infected = remaining*random.uniform(0.0001, 0.05)
+    # p_exposed = p_infected * random.uniform(0.1, 5.0)
+    # p_ins = p_infected * random.uniform(0.1, 5.0)
+    # p_hosp = p_infected * random.uniform(0.001, 1.0)
+    # p_icu = p_hosp * random.uniform(0.001, 1.0)
+    # p_dead = p_icu * random.uniform(0.001, 1.0)
+
+    # sum_randoms = (
+    #     p_infected + p_exposed + p_ins + p_hosp + p_icu + p_dead
+    # )
+
+    # if sum_randoms >= 1.0*remaining:
+    #     raise RuntimeError(
+    #         "Sampled compartment factors exceed total population. Adjust bounds."
+    #     )
+
+    #p_recovered = max(0.0, remaining - sum_randoms)
     p_infected = random.uniform(0.0001, 0.05)
     p_exposed = p_infected * random.uniform(0.1, 5.0)
     p_ins = p_infected * random.uniform(0.1, 5.0)
@@ -238,6 +257,26 @@ def get_compartment_factors():
 
     p_recovered = random.uniform(0.0, 1.0 - sum_randoms)
     p_susceptible = max(1.0 - (sum_randoms + p_recovered), 0.0)
+    
+    # # New: 
+    # p_susceptible = random.uniform(0.5, 0.95)
+
+    # p_infected = random.uniform(0.00003, 0.01)
+    # p_exposed = random.uniform(0.00003, 0.02)
+    # p_ins = random.uniform(0.00003, 0.01)
+
+    # p_hosp = p_infected * random.uniform(0.005, 0.15)
+    # p_icu = p_hosp * random.uniform(0.02, 0.30)
+    # p_dead = random.uniform(0.0, 0.002)
+
+    # total = (
+    #     p_susceptible + p_infected + p_exposed
+    #     + p_ins + p_hosp + p_icu + p_dead
+    # )
+
+    # p_recovered = 1.0 - total     
+        
+    #p_susceptible = max(1.0 - (sum_randoms + p_recovered), 0.0)
 
     return {
         "infected": p_infected,
@@ -268,19 +307,37 @@ def _initialize_compartments_for_node(
         age_group = AgeGroup(age_idx)
         total_population = model.populations.get_group_total_AgeGroup(
             age_group)
-
+        # ### NEW CODE
         infected_symptoms = total_population * \
-            factors["infected"] * _variation()
+             factors["infected"] * _variation()
 
-        exposed = infected_symptoms * factors["exposed"] * _variation()
-        infected_no_symptoms = infected_symptoms * \
+        exposed = total_population* factors["exposed"] * _variation()
+        infected_no_symptoms = total_population * \
             factors["infected_no_symptoms"] * _variation()
-        infected_severe = infected_symptoms * \
+        infected_severe = total_population * \
             factors["hospitalized"] * _variation()
-        infected_critical = infected_severe * \
+        infected_critical = total_population * \
             factors["critical"] * _variation()
-        dead = infected_critical * factors["dead"] * _variation()
+        dead = total_population * factors["dead"] * _variation()
         recovered = total_population * factors["recovered"] * _variation()
+        
+        
+        
+        # # ### OLD CODE
+        # infected_symptoms = total_population * \
+        #     factors["infected"] * _variation()
+
+        # exposed = infected_symptoms * factors["exposed"] * _variation()
+        # infected_no_symptoms = infected_symptoms * \
+        #     factors["infected_no_symptoms"] * _variation()
+        # infected_severe = infected_symptoms * \
+        #     factors["hospitalized"] * _variation()
+        # infected_critical = infected_severe * \
+        #     factors["critical"] * _variation()
+        # dead = infected_critical * factors["dead"] * _variation()
+        # recovered = total_population * factors["recovered"] * _variation()
+        
+        # # ### Population settings
 
         model.populations[age_group, Index_InfectionState(
             InfectionState.InfectedSymptoms)] = infected_symptoms
@@ -330,7 +387,7 @@ def _apply_dampings_to_model(model, damping_days, damping_factors, num_groups):
         # Store resulting contact matrix and coefficients
         damped_matrices.append(
             model.parameters.ContactPatterns.cont_freq_mat.get_matrix_at(
-                day + 1))
+                day + 1))  
         damping_coefficients.append(damping_matrix)
 
     return damped_matrices, damping_coefficients
@@ -373,21 +430,27 @@ def run_secir_groups_simulation(
 
     for node_idx in range(graph.num_nodes):
         model = graph.get_node(node_idx).property
-
+       
         # Initialize compartment populations
         _initialize_compartments_for_node(
             model, factors, num_groups, within_group_variation)
 
         # Apply dampings/NPIs
-        if damping_days:
-            node_damped_mats, node_damping_coeffs = _apply_dampings_to_model(
-                model, damping_days, damping_factors, num_groups
-            )
-            # Store only from first node, since dampings are global at the moment
-            if node_idx == 0:
-                damped_matrices = node_damped_mats
-                damping_coefficients = node_damping_coeffs
-
+        # if damping_days:
+        #     node_damped_mats, node_damping_coeffs = _apply_dampings_to_model(
+        #         model, damping_days, damping_factors, num_groups
+        #     )
+        #     # Store only from first node, since dampings are global at the moment
+        #     if node_idx == 0:
+        #         damped_matrices = node_damped_mats
+        #         damping_coefficients = node_damping_coeffs
+        register_dampings_for_study(
+            model,
+            damping_days,
+            damping_factors,
+            num_groups
+        )
+        
         model.apply_constraints()
 
         # Update graph with initialized populations
@@ -402,6 +465,31 @@ def run_secir_groups_simulation(
 
     # Interpolate results to daily values
     graph_run = study_results[0]
+    # Kontaktmatrizen des tatsächlich simulierten Graphen
+    contact_matrices = (
+        graph_run.get_node(0)
+        .property.model
+        .parameters.ContactPatterns.cont_freq_mat
+    )
+
+    # Kontaktmatrix jeweils einen Tag nach dem Damping auslesen
+    damped_matrices = [
+        np.array(
+            contact_matrices.get_matrix_at(float(day) + 1.0),
+            copy=True
+        )
+        for day in damping_days
+    ]
+
+    # Die vorgesehenen Damping-Koeffizienten speichern
+    damping_coefficients = [
+        np.full(
+            (num_groups, num_groups),
+            float(factor),
+            dtype=float
+        )
+        for factor in damping_factors
+    ]
     results = interpolate_simulation_result(graph_run)
 
     # Remove confirmed compartments (not used in GNN)
@@ -420,7 +508,7 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
                   damping_method="classic", max_number_damping=3,
                   mobility_file="commuter_mobility.txt",
                   num_groups=DEFAULT_NUM_AGE_GROUPS,
-                  within_group_variation=True):
+                  within_group_variation=True, sample=1, mobility_sigma=0.15):
     """Generates training dataset for GNN surrogate model.
 
     Runs num_runs-ODE SECIR simulations with random initial conditions and damping patterns to create a training dataset.
@@ -448,6 +536,12 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
 
     """
     set_log_level(mio.LogLevel.Error)
+    
+    # Catch the errors
+    if sample > num_runs:
+        raise ValueError(
+            f"sample ({sample}) must not be larger than num_runs ({num_runs})."
+        )
 
     # Calculate total simulation days
     total_days = label_width + input_width - 1
@@ -464,7 +558,30 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
     # Build mobility file path
     mobility_path = os.path.join(
         data_dir, "Germany", "mobility", mobility_file)
+    
+    # Original mobility matrix
+    W_original = np.loadtxt(mobility_path)
 
+    # Counter
+    counter = 0
+
+    # Directory for generated mobility matrices
+    mobility_path_gen = os.path.join(
+        data_dir, "Germany", "gen_mobility"
+    )
+
+    os.makedirs(mobility_path_gen, exist_ok=True)
+
+    # Delete old generated mobility matrices
+    if os.listdir(mobility_path_gen):
+        for filename in os.listdir(mobility_path_gen):
+            file_path = os.path.join(
+                mobility_path_gen,
+                filename
+            )
+
+            if os.path.isfile(file_path):
+                os.remove(file_path)
     # Verify mobility file exists
     if not os.path.exists(mobility_path):
         raise FileNotFoundError(f"Mobility file not found: {mobility_path}")
@@ -475,7 +592,7 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
         suffix='%(percent)d%% [%(elapsed_td)s / %(eta_td)s]')
 
     runtimes = []
-
+    
     for _ in range(num_runs):
         # Generate random damping pattern
         if max_number_damping > 0:
@@ -489,18 +606,36 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
         else:
             damping_days = []
             damping_factors = []
+        
+        # Generate new mobility matrix every `sample` samples
+        if (counter) % sample == 0:
 
+            W_gen = generate_mobility_matrix(
+                W_original,
+                sigma=mobility_sigma
+            )
+
+            path_matr_gen = os.path.join(
+                mobility_path_gen,
+                f"mobility_nr_{counter}.txt"
+            )
+
+            np.savetxt(
+                path_matr_gen,
+                W_gen
+            )
+          
         # Run simulation
         # Create a new graph for each run to prevent damping accumulation across runs.
         # Cannot use deepcopy as ModelGraph objects are not picklable for now.
         graph = get_graph(num_groups, data_dir,
-                          mobility_path, start_date, end_date)
+                          path_matr_gen, start_date, end_date)
 
         simulation_result, damped_mats, damping_coeffs, runtime = run_secir_groups_simulation(
             total_days, damping_days, damping_factors, graph,
             within_group_variation, num_groups
         )
-
+        counter += 1
         runtimes.append(runtime)
 
         # Split into inputs and labels
@@ -562,6 +697,62 @@ def generate_data(num_runs, data_dir, output_path, input_width, label_width,
     return data
 
 
+def register_dampings_for_study(
+        model, damping_days, damping_factors, num_groups):
+    """Registers contact dampings for GraphParameterStudy."""
+
+    if len(damping_days) != len(damping_factors):
+        raise ValueError(
+            "damping_days and damping_factors must have the same length."
+        )
+
+    contact_patterns = model.parameters.ContactPatterns
+
+    # Bereits vorhandene Sampling-Dampings erhalten
+    sampling_dampings = list(contact_patterns.dampings)
+
+    for day, factor in zip(damping_days, damping_factors):
+
+        damping = mio.DampingSampling(
+            value=mio.UncertainValue(float(factor)),
+            level=0,
+            type=0,
+            time=float(day),
+            matrix_indices=list(range(len(CONTACT_LOCATIONS))),
+            group_weights=np.ones(num_groups, dtype=float)
+        )
+
+        sampling_dampings.append(damping)
+
+    # Die gesamte Liste zurückschreiben
+    contact_patterns.dampings = sampling_dampings
+
+def generate_mobility_matrix(W, sigma, seed=None):
+    """
+    Generate a stochastic mobility matrix
+
+        W_tilde_ij = (1 + epsilon_ij) * W_ij,
+
+    with epsilon_ij ~ N(0, sigma^2), clipped to [-0.3, 0.3].
+    """
+
+
+
+    epsilon = np.random.normal(
+        loc=0.0,
+        scale=sigma,
+        size=W.shape
+    )
+
+    epsilon = np.clip(epsilon, -0.3, 0.3)
+
+    W_tilde = (1.0 + epsilon) * W
+
+    # Preserve topology
+    W_tilde[W == 0] = 0.0
+
+    return W_tilde
+
 def main():
     """Main function for dataset generation.
 
@@ -572,12 +763,12 @@ def main():
     random.seed(10)
 
     # Configuration
-    data_dir = os.path.join(os.getcwd(), 'data')
+    data_dir = os.path.join(os.getcwd() ,'data')
     output_path = os.path.join(os.getcwd(), 'generated_datasets')
-
+    #henrik.zunker@dlr.de
     # Simulation parameters
     input_width = 5  # Days of history used as input
-    num_runs = 1000  # Number of simulation runs
+    num_runs = 1  # Number of simulation runs
     max_dampings = 0  # Number of NPI dampings per simulation
 
     # Prediction horizons to generate data for

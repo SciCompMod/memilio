@@ -168,7 +168,7 @@ def dampings_classic(days, number_dampings,  min_distance=2,
 
     The idea behind shadow damping is the following: Days are picked randomly in the interval between min_damping_day and days. 
     After picking one day a fixed number of days before and after the chosen day is blocked. 
-    The procedure is repeated till number_damping many days are chosen. To overcome the problem of higher probability at the boundary, 
+    The procedure is repeated till erkäre das bitte nochmal aber viel einfacher  many days are chosen. To overcome the problem of higher probability at the boundary, 
     the interval is artificially increased, artificial days are not counted. 
     The corresponding factors are drawn uniformly from the interval (0,0.5)
 

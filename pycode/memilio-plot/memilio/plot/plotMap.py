@@ -274,7 +274,7 @@ def scale_dataframe_relative(df, age_groups, df_population):
 
         """
         population_local_sum = df_population_agegroups[
-            df_population_agegroups['ID_County'] == int(elem[0])].iloc[
+            df_population_agegroups['ID_County'] == int(elem.iloc[0])].iloc[
                 :, 1:].sum(axis=1)
         return elem['Count'] / population_local_sum.values[0]
 
@@ -372,15 +372,31 @@ def plot_map(data: pd.DataFrame,
     if len(data_columns) > 1:
         height_ratios = height_ratios + [
             0.0 for i in range(len(data_columns)-1)]
-    gs = GridSpec(
-        len(data_columns) + 2, len(data_columns) + 2, figure=fig, wspace=0.1,
-        width_ratios=[0.05, 0.05] + [1 for i in range(len(data_columns))],
-        height_ratios=height_ratios)
+    # gs = GridSpec(
+    #     len(data_columns) + 2, len(data_columns) + 2, figure=fig, wspace=0.1,
+    #     width_ratios=[0.05, 0.05] + [1 for i in range(len(data_columns))],
+    #     height_ratios=height_ratios)
 
+    gs = GridSpec(
+        len(data_columns) + 2,
+        len(data_columns) + 2,
+        figure=fig,
+        wspace=0.05,
+
+        # colorbar | Abstand | Karte
+        width_ratios=[
+            0.035,
+            0.18
+        ] + [
+            1 for i in range(len(data_columns))
+        ],
+
+        height_ratios=height_ratios
+    )
     # Use top row for title.
     tax = fig.add_subplot(gs[0, :])
     tax.set_axis_off()
-    tax.set_title(title, fontsize=16)
+    tax.set_title(title, fontsize=10)
     if plot_colorbar:
         # Prepare colorbar.
         cax = fig.add_subplot(gs[1, 0])
@@ -404,7 +420,7 @@ def plot_map(data: pd.DataFrame,
             map_data.plot(data_columns[i], ax=ax, legend=False,
                           vmin=scale_colors[0], vmax=scale_colors[1])
 
-        ax.set_title(legend[i], fontsize=12)
+        ax.set_title(legend[i], fontsize=10)
         ax.set_axis_off()
 
     plt.subplots_adjust(bottom=0.1)
