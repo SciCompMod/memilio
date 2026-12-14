@@ -26,6 +26,7 @@ endif()
 
 add_executable(care_home_demonstrator care_home_demonstrator.cpp)
 target_link_libraries(care_home_demonstrator PRIVATE memilio abm pybind11::embed)
+target_include_directories(care_home_demonstrator PRIVATE "${JULIA_BUNDLE}/include")
 target_compile_options(care_home_demonstrator PRIVATE ${MEMILIO_CXX_FLAGS_ENABLE_WARNING_ERRORS})
 
 add_custom_command(TARGET care_home_demonstrator POST_BUILD
