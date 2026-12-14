@@ -294,6 +294,8 @@ example_results/
 
 
 /rest/
+/generated_data_mobility_3
 /data/Germany/
 /results/
 /results_sec53/cache/*.npy
+/generated_data_mobility_3/
