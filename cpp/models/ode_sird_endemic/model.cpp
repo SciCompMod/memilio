@@ -17,3 +17,13 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+
+#include "ode_sird_endemic/model.h"
+
+namespace mio
+{
+namespace osirdendemic
+{
+
+} // namespace osirdendemic
+} // namespace mio

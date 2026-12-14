@@ -11,6 +11,7 @@ set(TESTSOURCES
     test_odeseirdb.cpp
     test_odeseirv.cpp
     test_odesir.cpp
+    test_odesird_endemic.cpp
     test_numericalIntegration.cpp
     test_smoother.cpp
     test_damping.cpp

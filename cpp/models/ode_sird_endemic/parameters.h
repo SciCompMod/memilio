@@ -17,3 +17,107 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+
+#ifndef SIRDENDEMIC_PARAMETERS_H
+#define SIRDENDEMIC_PARAMETERS_H
+
+#include "memilio/epidemiology/age_group.h"
+#include "memilio/epidemiology/uncertain_matrix.h"
+#include "memilio/utils/custom_index_array.h"
+#include "memilio/utils/parameter_set.h"
+#include "memilio/utils/uncertain_value.h"
+#include "memilio/math/eigen.h"
+#include <string>
+
+namespace mio
+{
+namespace osirdendemic
+{
+
+/**************************************
+ * Define Parameters of the SIR model *
+ **************************************/
+
+template <typename FP>
+struct TimeInfectious {
+    using Type = UncertainValue<FP>;
+
+    static Type get_default()
+    {
+        return Type(10);
+    }
+
+    static std::string name()
+    {
+        return "TimeInfectious";
+    }
+};
+
+template <typename FP>
+struct ForceOfInfection {
+    using Type = UncertainValue<FP>;
+
+    static Type get_default()
+    {
+        return Type(1);
+    }
+
+    static std::string name()
+    {
+        return "ForceOfInfection";
+    }
+};
+
+template <typename FP>
+struct RecoveryRate {
+    using Type = UncertainValue<FP>;
+
+    static Type get_default()
+    {
+        return Type(0.99);
+    }
+
+    static std::string name()
+    {
+        return "RecoveryRate";
+    }
+};
+
+template <typename FP>
+struct BirthRate {
+    using Type = UncertainValue<FP>;
+
+    static Type get_default()
+    {
+        return Type(6.3e-5);
+    }
+
+    static std::string name()
+    {
+        return "BirthRate";
+    }
+};
+
+template <typename FP>
+struct DeathRate {
+    using Type = UncertainValue<FP>;
+
+    static Type get_default()
+    {
+        return Type(4e-5);
+    }
+
+    static std::string name()
+    {
+        return "DeathRate";
+    }
+};
+
+template <typename FP>
+using Parameters =
+    mio::ParameterSet<TimeInfectious<FP>, RecoveryRate<FP>, ForceOfInfection<FP>, BirthRate<FP>, DeathRate<FP>>;
+
+} // namespace osirdendemic
+} // namespace mio
+
+#endif // SIRDENDEMIC_PARAMETERS_H

@@ -17,3 +17,36 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+
+#ifndef ODESIRDENDEMIC_INFECTIONSTATE_H
+#define ODESIRDENDEMIC_INFECTIONSTATE_H
+
+namespace mio
+{
+namespace osirdendemic
+{
+
+/**
+     * @brief The InfectionState enum describes the possible
+     * categories for the infectious state of persons
+     */
+enum class InfectionState
+{
+    Susceptible_A,
+    Infectious_A,
+    Recovered_A,
+    Deceased_A,
+    Susceptible_B,
+    Infectious_B,
+    Recovered_B,
+    Deceased_B,
+    Susceptible_C,
+    Infectious_C,
+    Recovered_C,
+    Count
+};
+
+} // namespace osirdendemic
+} // namespace mio
+
+#endif // ODESIRDENDEMIC_INFECTIONSTATE_H
