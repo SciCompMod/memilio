@@ -30,6 +30,7 @@ extern "C" {
 
 int main()
 {
+    mio::set_log_level(mio::LogLevel::warn);
     auto model = mio::abm::Model(1);
     // Set severe to crittical to zero so no one goes to ICU.
     model.parameters.get<mio::abm::CriticalPerInfectedSevere>() = 0.0;

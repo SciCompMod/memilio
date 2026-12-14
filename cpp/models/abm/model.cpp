@@ -74,6 +74,7 @@ PersonId Model::add_person(Person&& person)
     person.set_assigned_location(ActivityType::Cemetery, m_cemetery_id, m_id);
     m_persons.emplace_back(person);
     m_activeness_statuses.push_back(true);
+    m_entered_hospital.push_back(false);
     auto& new_person = m_persons.back();
     if (m_is_local_population_cache_valid) {
         ++m_local_population_cache[new_person.get_location().get()];
@@ -128,9 +129,6 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
                 if (target_type == person.get_activity_type() && person.get_location_type() == LocationType::Hospital) {
                     return true; // person is in Hospital and stays there
                 }
-                if (person.get_location_type() == LocationType::Hospital && target_type != person.get_activity_type()) {
-                    // person enters hospital
-                }
 #endif
                 auto target = person.get_assigned_location(target_type, personal_rng);
                 if (target.second == m_id) {
@@ -167,6 +165,11 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
                     }
                     // all requirements are met, move to target location
                     change_location(person, target_location.get_id(), target_type);
+#ifdef MEMILIO_USE_JULIA_LIB
+                    if (target_location.get_type() == LocationType::Hospital) {
+                        m_entered_hospital[person_index] = true; // person changed its location to hospital
+                    }
+#endif
                     return true;
                 }
                 return false;
@@ -184,8 +187,40 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
 
 #ifdef MEMILIO_USE_JULIA_LIB
     // Call julia hospital function three times a day and update incoming and outgoing persons
-    if ((t + dt).hour_of_day() == 6 || (t + dt).hour_of_day() == 14 || (t + dt).hour_of_day() == 22) {
-        // Call julia function
+    const auto hour = (t + dt).hour_of_day();
+    if (hour == 6 || hour == 14 || hour == 22) {
+        // Collect persons that entered hospital since last call of julia function
+        std::vector<uint32_t> incoming_person_ids;
+        std::vector<std::vector<InfectionTuple>> incoming_infection_histories;
+        for (uint32_t person_index = 0; person_index < num_persons; ++person_index) {
+            if (!m_entered_hospital[person_index]) {
+                continue;
+            }
+            m_entered_hospital[person_index] = false;
+            const Person& person             = m_persons[person_index];
+            std::vector<InfectionTuple> history;
+            if (person.get_infection_state(t + dt) !=
+                InfectionState::Susceptible) { // if person is infected or recovered, collect infection history
+                for (const auto& [tp, state] : person.get_infection().get_infection_course()) {
+                    history.push_back({tp.seconds(), state});
+                }
+            }
+            incoming_person_ids.push_back(person_index);
+            incoming_infection_histories.push_back(history);
+        }
+
+        std::vector<PersonData> incoming_persons;
+        incoming_persons.reserve(incoming_person_ids.size());
+        // Build vector of persons entering hospital
+        for (size_t i = 0; i < incoming_person_ids.size(); ++i) {
+            auto& person = m_persons[incoming_person_ids[i]];
+            incoming_persons.push_back(
+                {static_cast<int>(incoming_person_ids[i]), static_cast<int>(person.get_age().get()),
+                 static_cast<uint32_t>(person.get_activity_type()), incoming_infection_histories[i].data(),
+                 incoming_infection_histories[i].size()});
+        }
+        // Call julia hospital function with incoming persons
+        hospital_model(incoming_persons.data(), incoming_persons.size(), (t + dt).hours());
         // Update outgoing persons
     }
 #endif

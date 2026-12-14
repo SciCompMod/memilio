@@ -119,6 +119,7 @@ public:
         , m_persons(other.m_persons)
         , m_locations(other.m_locations)
         , m_activeness_statuses(other.m_activeness_statuses)
+        , m_entered_hospital(other.m_entered_hospital)
         , m_has_locations(other.m_has_locations)
         , m_testing_strategy(other.m_testing_strategy)
         , m_trip_list(other.m_trip_list)
@@ -698,6 +699,8 @@ protected:
         * Is only used for abm graph model or hybrid model.
         * Used as boolean. Uses char instead of bool due to portability issues with the specialized std::vector<bool>.
         */
+    std::vector<char>
+        m_entered_hospital; /**< Vector with flag per person that indicates whether the person entered a hospital since the last call of the Julia hospital model. Only used if MEMILIO_USE_JULIA_LIB is ON */
     std::bitset<size_t(LocationType::Count)>
         m_has_locations; ///< Flags for each LocationType, set if a Location of that type exists.
     TestingStrategy m_testing_strategy; ///< List of TestingScheme%s that are checked for testing.
