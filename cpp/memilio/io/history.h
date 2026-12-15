@@ -165,7 +165,8 @@ public:
 
 private:
     std::shared_ptr<void> m_history; ///< A non-owning pointer to the History.
-    void (*m_log)(const std::shared_ptr<void>&, const T&); ///< Function pointer that stores the
+    void (*m_log)(const std::shared_ptr<void>&,
+                  const T&); ///< Function pointer that stores the log function of the History.
 };
 
 } // namespace details
