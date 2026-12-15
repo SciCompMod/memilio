@@ -72,11 +72,7 @@ public:
      * @param[in] mobility_rules The mobility rules used in the Model.
      * @param[in] id The ID of the Model. Only relevant for Graph-ABM.
      */
-    Model(size_t num_agegroups,
-          std::vector<MobilityRuleType> mobility_rules =
-              std::vector<MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital, &go_to_icu,
-                                            &go_to_school, &go_to_work, &go_to_shop, &go_to_recreation},
-          int id = 0)
+    Model(size_t num_agegroups, std::vector<MobilityRuleType> mobility_rules = default_mobility_rules(), int id = 0)
         : parameters(num_agegroups)
         , m_id(id)
         , m_trip_list()
@@ -91,11 +87,7 @@ public:
      * @brief Create a Model.
      * @param[in] params Initial simulation parameters.
      */
-    Model(const Parameters& params,
-          std::vector<MobilityRuleType> mobility_rules =
-              std::vector<MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital, &go_to_icu,
-                                            &go_to_school, &go_to_work, &go_to_shop, &go_to_recreation},
-          int id = 0)
+    Model(const Parameters& params, std::vector<MobilityRuleType> mobility_rules = default_mobility_rules(), int id = 0)
         : parameters(params.get_num_groups())
         , m_id(id)
         , m_trip_list()

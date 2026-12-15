@@ -216,5 +216,11 @@ ActivityType get_buried(PersonalRandomNumberGenerator& /*rng*/, const Person& pe
     return current_loc;
 }
 
+std::vector<MobilityRuleType> default_mobility_rules()
+{
+    return {&get_buried, &return_home_when_recovered, &go_to_hospital,  &go_to_icu, &go_to_school, &go_to_work,
+            &go_to_shop, &go_to_recreation,           &go_to_quarantine};
+}
+
 } // namespace abm
 } // namespace mio

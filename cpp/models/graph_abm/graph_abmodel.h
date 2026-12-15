@@ -42,10 +42,7 @@ class GraphABModel : public abm::Model
 
 public:
     GraphABModel(size_t num_agegroups, int id,
-                 std::vector<Base::MobilityRuleType> mobility_rules =
-                     std::vector<Base::MobilityRuleType>{&get_buried, &return_home_when_recovered, &go_to_hospital,
-                                                         &go_to_icu, &go_to_school, &go_to_work, &go_to_shop,
-                                                         &go_to_recreation, &go_to_quarantine})
+                 std::vector<Base::MobilityRuleType> mobility_rules = default_mobility_rules())
         : Base(num_agegroups, mobility_rules, id)
     {
     }
