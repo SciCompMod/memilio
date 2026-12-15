@@ -155,9 +155,10 @@ TEST(TestOdeSECIRVVS, reduceToSecirAndCompareWithPreviousRun)
 
     model.parameters.get<mio::osecirvvs::Seasonality<double>>() = 0.2;
 
-    mio::set_log_level(mio::LogLevel::err);
+    mio::LogLevelOverride llo(mio::LogLevel::err);
     model.apply_constraints();
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
+
     // TODO: gets stuck by division by zero!!
     // auto integrator = std::make_unique<mio::RKIntegratorCore>();
     // integrator->set_dt_min(0.3);
@@ -621,7 +622,8 @@ TEST(TestOdeSECIRVVS, read_confirmed_cases)
 
 TEST(TestOdeSECIRVVS, set_divi_data_invalid_dates)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     auto model = mio::osecirvvs::Model<double>(1);
     model.populations.array().setConstant(1);
     auto model_vector = std::vector<mio::osecirvvs::Model<double>>{model};
@@ -631,8 +633,6 @@ TEST(TestOdeSECIRVVS, set_divi_data_invalid_dates)
     // Assure that populations is the same as before.
     EXPECT_THAT(print_wrap(model_vector[0].populations.array().cast<double>()),
                 MatrixNear(print_wrap(model.populations.array().cast<double>()), 1e-10, 1e-10));
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRVVS, set_confirmed_cases_data_with_ICU)
@@ -893,7 +893,8 @@ TEST(TestOdeSECIRVVS, export_time_series_init)
 
 TEST(TestOdeSECIRVVS, export_time_series_init_old_date)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     TempFileRegister temp_file_register;
     auto tmp_results_dir = temp_file_register.get_unique_path();
     ASSERT_THAT(mio::create_directory(tmp_results_dir), IsSuccess());
@@ -935,7 +936,6 @@ TEST(TestOdeSECIRVVS, export_time_series_init_old_date)
     // sum of all compartments should be equal to the population
     EXPECT_NEAR(results_extrapolated.sum(), std::accumulate(population_data[0].begin(), population_data[0].end(), 0.0),
                 1e-5);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // Model initialization should return same start values as export time series on that day
@@ -976,7 +976,8 @@ TEST(TestOdeSECIRVVS, model_initialization)
 
 TEST(TestOdeSECIRVVS, model_initialization_old_date)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     constexpr auto num_age_groups = 6; // Data to be read requires RKI confirmed cases data age groups
     auto model                    = make_model(num_age_groups);
     // set vaccinations to zero
@@ -1008,12 +1009,12 @@ TEST(TestOdeSECIRVVS, model_initialization_old_date)
     // sum of all compartments should be equal to the population
     EXPECT_NEAR(model_vector[0].populations.array().cast<double>().sum(),
                 std::accumulate(population_data[0].begin(), population_data[0].end(), 0.0), 1e-5);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRVVS, model_initialization_old_date_county)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     constexpr auto num_age_groups = 6; // Data to be read requires RKI confirmed cases data age groups
     auto model                    = make_model(num_age_groups);
     // set vaccinations to zero
@@ -1045,7 +1046,6 @@ TEST(TestOdeSECIRVVS, model_initialization_old_date_county)
     // sum of all compartments should be equal to the population
     EXPECT_NEAR(model_vector[0].populations.array().cast<double>().sum(),
                 std::accumulate(population_data[0].begin(), population_data[0].end(), 0.0), 1e-5);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRVVS, set_population_data_overflow_vacc)
@@ -1091,6 +1091,7 @@ TEST(TestOdeSECIRVVS, set_population_data_overflow_vacc)
 TEST(TestOdeSECIRVVS, set_population_data_no_data_avail)
 {
     mio::LogLevelOverride llo(mio::LogLevel::off);
+
     auto num_age_groups = 6; // Data to be read requires RKI confirmed cases data age groups
     auto model          = make_model(num_age_groups);
     // set all compartments to zero
@@ -1138,6 +1139,7 @@ TEST(TestOdeSECIRVVS, run_simulation)
 TEST(TestOdeSECIRVVS, set_vaccination_data_not_avail)
 {
     mio::LogLevelOverride llo(mio::LogLevel::off);
+
     const auto num_age_groups = 2;
     const auto num_days       = 5;
     mio::osecirvvs::Model<double> model(num_age_groups);
@@ -1180,7 +1182,7 @@ TEST(TestOdeSECIRVVS, set_vaccination_data_not_avail)
 
 TEST(TestOdeSECIRVVS, set_vaccination_data_min_date_not_avail)
 {
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // create model
     const auto num_age_groups = 1;
@@ -1213,8 +1215,6 @@ TEST(TestOdeSECIRVVS, set_vaccination_data_min_date_not_avail)
             EXPECT_NEAR(full_vacc, 0.0, 1e-10);
         }
     }
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 #endif
@@ -1404,7 +1404,8 @@ TEST(TestOdeSECIRVVS, check_constraints_parameters)
     auto model = mio::osecirvvs::Model<double>(1);
     EXPECT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::osecirvvs::Seasonality<double>>(-0.2);
     EXPECT_EQ(model.parameters.check_constraints(), 1);
 
@@ -1529,8 +1530,6 @@ TEST(TestOdeSECIRVVS, check_constraints_parameters)
 
     model.parameters.set<mio::osecirvvs::InfectiousnessNewVariant<double>>(1);
     EXPECT_EQ(model.parameters.check_constraints(), 0);
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRVVS, apply_constraints_parameters)
@@ -1540,7 +1539,7 @@ TEST(TestOdeSECIRVVS, apply_constraints_parameters)
     auto indx_agegroup     = mio::AgeGroup(0);
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::osecirvvs::Seasonality<double>>(-0.2);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
@@ -1672,7 +1671,6 @@ TEST(TestOdeSECIRVVS, apply_constraints_parameters)
     EXPECT_EQ(model.parameters.get<mio::osecirvvs::InfectiousnessNewVariant<double>>()[indx_agegroup], 1);
 
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSECIRVVS, apply_variant_function)

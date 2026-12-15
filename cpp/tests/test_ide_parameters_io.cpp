@@ -33,6 +33,7 @@
 #include "test_data_dir.h"
 #include "load_test_data.h"
 #include "matchers.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -244,8 +245,8 @@ TEST(TestIDEParametersIo, ParametersIoRKIFailure)
         mio::TimeSeries<ScalarType>((size_t)mio::isecir::InfectionTransition::Count * num_agegroups), total_population,
         mio::CustomIndexArray<ScalarType, mio::AgeGroup>(mio::AgeGroup(num_agegroups), -1.), num_agegroups);
 
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // --- Case with empty RKI data file.
     auto start_date = mio::Date(2020, 06, 02);
@@ -290,7 +291,7 @@ TEST(TestIDEParametersIo, ParametersIoRKIFailure)
     }
 
     // Reactivate log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // --- Valid case.
     start_date = mio::Date(2020, 06, 02);
@@ -318,8 +319,8 @@ TEST(TestIDEParametersIo, ParametersIoRKIFailureAgeRes)
         mio::TimeSeries<ScalarType>((size_t)mio::isecir::InfectionTransition::Count * num_agegroups), total_population,
         mio::CustomIndexArray<ScalarType, mio::AgeGroup>(mio::AgeGroup(num_agegroups), -1.), num_agegroups);
 
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // --- Case with empty RKI data file.
     auto start_date = mio::Date(2020, 11, 01);
@@ -366,7 +367,7 @@ TEST(TestIDEParametersIo, ParametersIoRKIFailureAgeRes)
     }
 
     // Reactivate log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // --- Valid case.
     start_date = mio::Date(2020, 11, 01);

@@ -20,6 +20,7 @@
 #include "abm_helpers.h"
 #include "sde_sirs/model.h"
 #include "memilio/compartments/stochastic_simulation.h"
+#include "utils.h"
 
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
@@ -97,7 +98,7 @@ TEST(TestSdeSirs, check_constraints_parameters)
     // We only want to test the functions for the parameters defined in parameters.h
     EXPECT_EQ(parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     parameters.set<mio::ssirs::TimeInfected<double>>(0);
     EXPECT_EQ(parameters.check_constraints(), 1);
@@ -113,7 +114,6 @@ TEST(TestSdeSirs, check_constraints_parameters)
     parameters.set<mio::ssirs::TransmissionProbabilityOnContact<double>>(0.04);
     parameters.set<mio::ssirs::Seasonality<double>>(-2.);
     EXPECT_EQ(parameters.check_constraints(), 1);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestSdeSirs, apply_constraints_parameters)
@@ -130,7 +130,7 @@ TEST(TestSdeSirs, apply_constraints_parameters)
 
     EXPECT_EQ(parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     parameters.set<mio::ssirs::TimeInfected<double>>(-2.5);
     EXPECT_EQ(parameters.apply_constraints(), 1);
@@ -147,5 +147,4 @@ TEST(TestSdeSirs, apply_constraints_parameters)
     parameters.set<mio::ssirs::Seasonality<double>>(-2.);
     EXPECT_EQ(parameters.apply_constraints(), 1);
     EXPECT_NEAR(parameters.get<mio::ssirs::Seasonality<double>>(), 0.0, 1e-14);
-    mio::set_log_level(mio::LogLevel::warn);
 }

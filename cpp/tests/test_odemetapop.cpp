@@ -6,6 +6,7 @@
 #include "ode_seir_metapop/parameters.h"
 #include "memilio/math/euler.h"
 #include "memilio/compartments/simulation.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 #include <vector>
 #include <Eigen/Dense>
@@ -131,7 +132,7 @@ TEST_F(ModelTestOdeMetapop, check_constraints_parameters)
     // We only want to test the functions for the parameters defined in parameters.h
     ASSERT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::oseirmetapop::TimeExposed<ScalarType>>(-5.2);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
@@ -175,8 +176,6 @@ TEST_F(ModelTestOdeMetapop, check_constraints_parameters)
     mobility_data_commuter << 0., 0., 0., 1., 0.2, 0., 0.6, 0.2, 0., 0., 0.5, 0.5, 0., 0., 0., 1.;
     model.set_commuting_strengths(mobility_data_commuter);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST_F(ModelTestOdeMetapop, apply_constraints_parameters)
@@ -194,7 +193,8 @@ TEST_F(ModelTestOdeMetapop, apply_constraints_parameters)
     mobility_data_commuter << 0., 0., 0., 1., 0.2, 0., 0.6, 0.2, 0., 0.5, 0.5, 0., 0., 0., 0., 1.;
     model.set_commuting_strengths(mobility_data_commuter);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::oseirmetapop::TimeExposed<ScalarType>>(-5.2);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_EQ((model.parameters
@@ -268,8 +268,6 @@ TEST_F(ModelTestOdeMetapop, apply_constraints_parameters)
     EXPECT_NEAR((model.parameters.get<mio::oseirmetapop::PopulationAfterCommuting<ScalarType>>()[{
                     mio::regions::Region(1), mio::AgeGroup(0)}]),
                 1.0, tol_times);
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST_F(ModelTestOdeMetapop, get_reproduction_numbers)

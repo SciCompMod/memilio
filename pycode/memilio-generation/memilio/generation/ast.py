@@ -29,11 +29,6 @@ from clang.cindex import Cursor, TranslationUnit, Index, CompilationDatabase, Cu
 from typing import TYPE_CHECKING
 from memilio.generation import utility
 
-# libstdc++ of gcc >= 15 uses the flag_enum attribute, which is unknown to the python bindings of libclang 18
-try:
-    CursorKind.from_id(437)
-except ValueError:
-    CursorKind.FLAG_ENUM = CursorKind(437)
 
 if TYPE_CHECKING:
     from memilio.generation import ScannerConfig
@@ -84,7 +79,7 @@ class AST:
         file_args = file_args[1:-4]
 
         clang_cmd = [
-            "clang-18", self.config.source_file,
+            "clang-21", self.config.source_file,
             "-std=c++20", '-emit-ast', '-o', '-']
         clang_cmd.extend(file_args)
 

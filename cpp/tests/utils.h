@@ -31,7 +31,7 @@
 namespace mio
 {
 
-/// @brief Sets the default log level on creation, and resets it to the previous level on destruction.
+/// @brief Replaces the level of the default logger on creation, restoring it when calling restore or on destruction.
 class LogLevelOverride
 {
 public:
@@ -41,12 +41,27 @@ public:
         set_log_level(temporary_level);
     }
 
+    LogLevelOverride(const LogLevelOverride& other)            = delete;
+    LogLevelOverride(LogLevelOverride&& other)                 = delete;
+    LogLevelOverride& operator=(const LogLevelOverride& other) = delete;
+    LogLevelOverride& operator=(LogLevelOverride&& other)      = delete;
+
+    /// @brief Restore previous log level now. This override will make no further changes to the log level.
+    void restore()
+    {
+        if (!m_restored) {
+            spdlog::set_level(m_previous_level);
+            m_restored = true;
+        }
+    }
+
     ~LogLevelOverride()
     {
-        spdlog::set_level(m_previous_level);
+        restore();
     }
 
 private:
+    bool m_restored = false;
     spdlog::level::level_enum m_previous_level;
 };
 
@@ -67,6 +82,11 @@ public:
     {
         m_logger.set_level(details::get_spdlog_level(level));
     }
+
+    RedirectLogger(const RedirectLogger& other)            = delete;
+    RedirectLogger(RedirectLogger&& other)                 = delete;
+    RedirectLogger& operator=(const RedirectLogger& other) = delete;
+    RedirectLogger& operator=(LogLevelOverride&& other)    = delete;
 
     ~RedirectLogger()
     {
@@ -101,7 +121,7 @@ public:
     /**
      * @brief Look at the logger content non-destructively.
      */
-    const std::string_view view()
+    std::string_view view()
     {
         assert(m_is_captured);
         return m_output.view();

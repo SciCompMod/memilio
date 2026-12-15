@@ -24,6 +24,7 @@
 #include "ode_sir/model.h"
 #include "ode_sir/infection_state.h"
 #include "ode_sir/parameters.h"
+#include "utils.h"
 
 #include <gtest/gtest.h>
 
@@ -148,7 +149,7 @@ TEST(TestOdeSir, check_constraints_parameters)
     // We only want to test the functions for the parameters defined in parameters.h
     ASSERT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::osir::TimeInfected<double>>(0);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
@@ -156,7 +157,6 @@ TEST(TestOdeSir, check_constraints_parameters)
     model.parameters.set<mio::osir::TimeInfected<double>>(6);
     model.parameters.set<mio::osir::TransmissionProbabilityOnContact<double>>(10.);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSir, apply_constraints_parameters)
@@ -169,7 +169,7 @@ TEST(TestOdeSir, apply_constraints_parameters)
 
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::osir::TimeInfected<double>>(-2.5);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
@@ -179,7 +179,6 @@ TEST(TestOdeSir, apply_constraints_parameters)
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_NEAR(model.parameters.get<mio::osir::TransmissionProbabilityOnContact<double>>()[(mio::AgeGroup)0], 0.0,
                 1e-14);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(Testsir, get_derivatives)

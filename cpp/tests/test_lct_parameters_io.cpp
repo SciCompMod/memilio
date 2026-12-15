@@ -32,6 +32,7 @@
 #include "memilio/io/epi_data.h"
 #include "memilio/io/io.h"
 #include "matchers.h"
+#include "utils.h"
 
 #include "json/value.h"
 #include <gtest/gtest.h>
@@ -279,15 +280,14 @@ TEST(TestLCTParametersIo, CheckScalingDIVI)
     EXPECT_NEAR(model.populations.get_group_total<5>(), total_population[5], 1e-6);
 
     // Check that we get an error if the date is not part of the input.
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
-    auto read_result_failure =
-        mio::lsecir::set_initial_values_from_reported_data<Model::Populations, mio::ConfirmedCasesDataEntry>(
-            get_synthetic_rki_data_age(), model.populations, model.parameters, mio::Date(2020, 6, 2), total_population,
-            std::vector<ScalarType>(num_agegroups, 1.), get_synthetic_divi_data());
-    EXPECT_THAT(print_wrap(read_result_failure), IsFailure(mio::StatusCode::OutOfRange));
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    {
+        mio::LogLevelOverride llo(mio::LogLevel::off);
+        auto read_result_failure =
+            mio::lsecir::set_initial_values_from_reported_data<Model::Populations, mio::ConfirmedCasesDataEntry>(
+                get_synthetic_rki_data_age(), model.populations, model.parameters, mio::Date(2020, 6, 2),
+                total_population, std::vector<ScalarType>(num_agegroups, 1.), get_synthetic_divi_data());
+        EXPECT_THAT(print_wrap(read_result_failure), IsFailure(mio::StatusCode::OutOfRange));
+    }
 }
 
 // Check that the function rescale_to_divi_data() handles each input case well.
@@ -305,17 +305,16 @@ TEST(TestLCTParametersIo, CheckRescaleToDIVIDataFunctionCases)
     for (size_t i = 0; i < pop.get_num_compartments(); i++) {
         pop[i] = 0;
     }
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
-    // Check that we get an error if the input for the reported InfectedCritical cases is negative.
-    auto status = mio::lsecir::details::rescale_to_divi_data<Populations>(pop, -50, 0);
-    EXPECT_THAT(print_wrap(status), IsFailure(mio::StatusCode::InvalidValue));
-    // Check that we get an error if the number of Recovered is less than zero after scaling.
-    status = mio::lsecir::details::rescale_to_divi_data<Populations>(pop, 50, 0);
-    EXPECT_THAT(print_wrap(status), IsFailure(mio::StatusCode::InvalidValue));
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
-
+    mio::IOResult<void> status = mio::success();
+    {
+        mio::LogLevelOverride llo(mio::LogLevel::off);
+        // Check that we get an error if the input for the reported InfectedCritical cases is negative.
+        status = mio::lsecir::details::rescale_to_divi_data<Populations>(pop, -50, 0);
+        EXPECT_THAT(print_wrap(status), IsFailure(mio::StatusCode::InvalidValue));
+        // Check that we get an error if the number of Recovered is less than zero after scaling.
+        status = mio::lsecir::details::rescale_to_divi_data<Populations>(pop, 50, 0);
+        EXPECT_THAT(print_wrap(status), IsFailure(mio::StatusCode::InvalidValue));
+    }
     // Construct valid case with non-zero values for Recovered and Susceptible compartments.
     // For groups with LctState1.
     for (size_t i = 0; i < 3; i++) {
@@ -375,8 +374,8 @@ TEST(TestLCTParametersIo, ReadPopulationDataRKIFailure)
     model.parameters.template get<mio::lsecir::DeathsPerSevere<ScalarType>>()[0]                = 0.0;
     model.parameters.template get<mio::lsecir::DeathsPerCritical<ScalarType>>()[0]              = 0.2;
 
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Case with empty RKI data vector.
     Json::Value js(Json::arrayValue);
@@ -408,7 +407,7 @@ TEST(TestLCTParametersIo, ReadPopulationDataRKIFailure)
     EXPECT_THAT(print_wrap(read_result), IsFailure(mio::StatusCode::InvalidValue));
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // Valid case.
     read_result = mio::lsecir::set_initial_values_from_reported_data<Model::Populations, mio::ConfirmedCasesNoAgeEntry>(
@@ -443,8 +442,8 @@ TEST(TestLCTParametersIo, ReadPopulationDataRKIFailureAgeres)
         model.parameters.template get<mio::lsecir::DeathsPerCritical<ScalarType>>()[i]              = 0.2;
     }
 
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Case with empty RKI data vector.
     auto start_date = mio::Date(2020, 6, 9);
@@ -477,7 +476,7 @@ TEST(TestLCTParametersIo, ReadPopulationDataRKIFailureAgeres)
     EXPECT_THAT(print_wrap(read_result), IsFailure(mio::StatusCode::InvalidValue));
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // Valid case.
     read_result = mio::lsecir::set_initial_values_from_reported_data<Model::Populations, mio::ConfirmedCasesDataEntry>(

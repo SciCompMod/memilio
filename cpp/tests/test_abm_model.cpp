@@ -753,7 +753,7 @@ TEST_F(TestModelTestingCriteria, testAddingAndUpdatingAndRunningTestingSchemes)
  */
 TEST_F(TestModel, checkParameterConstraints)
 {
-    mio::set_log_level(mio::LogLevel::critical); // Suppress logging of errors since they are expected here
+    mio::LogLevelOverride llo(mio::LogLevel::critical); // Suppress logging of errors since they are expected here
     auto model  = mio::abm::Model(num_age_groups);
     auto params = model.parameters;
 
@@ -908,7 +908,6 @@ TEST_F(TestModel, checkParameterConstraints)
 
     params.get<mio::abm::LockdownDate>() = mio::abm::TimePoint(-2);
     EXPECT_TRUE(params.check_constraints());
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 /**

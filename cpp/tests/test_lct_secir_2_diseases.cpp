@@ -32,6 +32,7 @@
 #include <vector>
 #include <gtest/gtest.h>
 #include "boost/numeric/odeint/stepper/runge_kutta_cash_karp54.hpp"
+#include "utils.h"
 
 // Test confirms that default construction of an LCT2D model works.
 TEST(TestLCTSecir2d, simulateDefault)
@@ -701,8 +702,9 @@ public:
 // Test calculate_compartments with a TimeSeries that has an incorrect number of elements.
 TEST_F(ModelTestLCTSecir2d, testCalculatePopWrongSize)
 {
-    // Deactivate temporarily log output because an error is expected.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output because an error is expected.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     // TimeSeries has to have LctState::Count elements.
     size_t wrong_size = LctState::Count - 2;
     // Define TimeSeries with wrong_size elements.
@@ -717,15 +719,13 @@ TEST_F(ModelTestLCTSecir2d, testCalculatePopWrongSize)
     for (int i = 0; i < population.get_num_elements(); i++) {
         EXPECT_EQ(-1, population.get_last_value()[i]);
     }
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 //Check constraints of Parameters class.
 TEST(TestLCTSecir2d, testConstraintsParameters)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Check for exceptions of parameters.
     mio::lsecir2d::Parameters<ScalarType> parameters_lct2d(1);
@@ -917,16 +917,13 @@ TEST(TestLCTSecir2d, testConstraintsParameters)
     // Check with correct parameters.
     constraint_check = parameters_lct2d.check_constraints();
     EXPECT_FALSE(constraint_check);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 // Check constraints of the Model setup.
 TEST(TestLCTSecir2d, testConstraintsModel)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output temporarily for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     using InfState = mio::lsecir2d::InfectionState;
 
@@ -985,7 +982,7 @@ TEST(TestLCTSecir2d, testConstraintsModel)
     EXPECT_TRUE(constraint_check);
 
     // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
+    llo.restore();
 
     // Check for valid Setup.
     model.populations[0] = 1000;

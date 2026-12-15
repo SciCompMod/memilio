@@ -24,6 +24,7 @@
 #include "ode_seirdb/infection_state.h"
 #include "ode_seirdb/model.h"
 #include "ode_seirdb/parameters.h"
+#include "utils.h"
 
 #include <gtest/gtest.h>
 
@@ -98,7 +99,7 @@ TEST_F(ModelTestOdeSeirdb, check_constraints_parameters)
 {
     ASSERT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     model.parameters.set<mio::oseirdb::TimeExposed<double>>(-1.0);
     EXPECT_EQ(model.parameters.check_constraints(), 1);
@@ -123,8 +124,6 @@ TEST_F(ModelTestOdeSeirdb, check_constraints_parameters)
     model.parameters.set<mio::oseirdb::ProbabilityToRecover<double>>(1.5);
     EXPECT_EQ(model.parameters.check_constraints(), 1);
     model.parameters.set<mio::oseirdb::ProbabilityToRecover<double>>(0.6);
-
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSeirdb, apply_constraints_parameters)
@@ -145,7 +144,8 @@ TEST(TestOdeSeirdb, apply_constraints_parameters)
 
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::oseirdb::TimeExposed<double>>(-5.0);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_EQ(model.parameters.get<mio::oseirdb::TimeExposed<double>>()[(mio::AgeGroup)0], tol_times);
@@ -171,5 +171,4 @@ TEST(TestOdeSeirdb, apply_constraints_parameters)
     model.parameters.set<mio::oseirdb::ProbabilityToRecover<double>>(-0.2);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_DOUBLE_EQ(model.parameters.get<mio::oseirdb::ProbabilityToRecover<double>>()[(mio::AgeGroup)0], 0.0);
-    mio::set_log_level(mio::LogLevel::warn);
 }

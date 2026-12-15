@@ -19,6 +19,7 @@
 */
 #include "memilio/epidemiology/populations.h"
 #include "memilio/utils/logging.h"
+#include "utils.h"
 #include <gtest/gtest.h>
 #include <array>
 
@@ -242,8 +243,8 @@ TEST(TestPopulations, populations_constraints)
     EXPECT_FALSE(pop.apply_constraints());
     EXPECT_NEAR(10, pop.get_total(), 1e-12);
 
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for next tests.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     // Check that with invalid inputs, the output of both functions is true and
     // that apply_constraints corrects all wrong values.
@@ -255,9 +256,6 @@ TEST(TestPopulations, populations_constraints)
     // Negative values should be corrected to zero.
     EXPECT_NEAR(0., (pop[{mio::Index<TestInfectionState>(TestInfectionState::E), mio::Index<TestAgeGroup>(5)}]), 1e-12);
     EXPECT_NEAR(0., (pop[{mio::Index<TestInfectionState>(TestInfectionState::H), mio::Index<TestAgeGroup>(3)}]), 1e-12);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestPopulations, convert_floating_point)

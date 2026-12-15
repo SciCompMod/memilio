@@ -26,6 +26,7 @@
 #include "memilio/epidemiology/contact_matrix.h"
 #include "memilio/utils/compiler_diagnostics.h"
 #include "memilio/math/eigen.h"
+#include "utils.h"
 
 #include <gtest/gtest.h>
 
@@ -191,8 +192,8 @@ TEST(TestInitializer, compareWithPreviousThreeGroups)
 // Check if the constraints of the initializer are validated as expected.
 TEST(TestInitializer, testConstraints)
 {
-    // Deactivate temporarily log output for next tests.
-    mio::set_log_level(mio::LogLevel::off);
+    // Deactivate log output for this test.
+    mio::LogLevelOverride llo(mio::LogLevel::off);
 
     ScalarType dt                                    = 0.5;
     Eigen::VectorX<ScalarType> total_confirmed_cases = Eigen::VectorX<ScalarType>::Constant(2, 341223.);
@@ -362,7 +363,4 @@ TEST(TestInitializer, testConstraints)
 
     status = initializer_right.compute_initialization_vector(total_population, deaths, total_confirmed_cases);
     EXPECT_FALSE(status);
-
-    // Reactive log output.
-    mio::set_log_level(mio::LogLevel::warn);
 }

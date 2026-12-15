@@ -27,6 +27,7 @@
 #include "memilio/math/euler.h"
 #include "memilio/compartments/simulation.h"
 #include "memilio/compartments/flow_simulation.h"
+#include "utils.h"
 
 #include <gtest/gtest.h>
 
@@ -106,7 +107,8 @@ TEST_F(ModelTestOdeSeir, check_constraints_parameters)
     // We only want to test the functions for the parameters defined in parameters.h
     ASSERT_EQ(model.parameters.check_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::oseir::TimeExposed<double>>(-5.2);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
 
@@ -117,7 +119,6 @@ TEST_F(ModelTestOdeSeir, check_constraints_parameters)
     model.parameters.set<mio::oseir::TimeInfected<double>>(6);
     model.parameters.set<mio::oseir::TransmissionProbabilityOnContact<double>>(10.);
     ASSERT_EQ(model.parameters.check_constraints(), 1);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSeir, apply_constraints_parameters)
@@ -133,7 +134,8 @@ TEST(TestOdeSeir, apply_constraints_parameters)
 
     EXPECT_EQ(model.parameters.apply_constraints(), 0);
 
-    mio::set_log_level(mio::LogLevel::off);
+    mio::LogLevelOverride llo(mio::LogLevel::off);
+
     model.parameters.set<mio::oseir::TimeExposed<double>>(-5.2);
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_EQ(model.parameters.get<mio::oseir::TimeExposed<double>>()[(mio::AgeGroup)0], tol_times);
@@ -146,7 +148,6 @@ TEST(TestOdeSeir, apply_constraints_parameters)
     EXPECT_EQ(model.parameters.apply_constraints(), 1);
     EXPECT_NEAR(model.parameters.get<mio::oseir::TransmissionProbabilityOnContact<double>>()[(mio::AgeGroup)0], 0.0,
                 1e-14);
-    mio::set_log_level(mio::LogLevel::warn);
 }
 
 TEST(TestOdeSeir, get_reproduction_numbers)
