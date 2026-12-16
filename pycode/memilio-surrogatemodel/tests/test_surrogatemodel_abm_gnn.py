@@ -134,10 +134,13 @@ class TestTraining(unittest.TestCase):
                                     workers=1)
             with open(root / "data.pkl", "wb") as file:
                 pickle.dump(data, file)
-            for task, decoder in (("point", "horizon_transformer"), ("quantile", "mlp")):
+            for task, decoder, spatial in (("point", "horizon_transformer", "nnconv"),
+                                           ("point", "mlp", "transformer"),
+                                           ("quantile", "mlp", "gps")):
+                run = root / f"{task}_{spatial}"
                 args = argparse.Namespace(
-                    dataset_file=str(root / "data.pkl"), output_dir=str(root / task),
-                    target_key="targets", task=task, decoder=decoder, spatial_encoder="nnconv",
+                    dataset_file=str(root / "data.pkl"), output_dir=str(run),
+                    target_key="targets", task=task, decoder=decoder, spatial_encoder=spatial,
                     hidden_channels=8, num_layers=1, attention_heads=2, dropout=0.0,
                     batch_size=2, grad_accum_steps=1, epochs=2, early_stopping_patience=5,
                     learning_rate=1e-3, weight_decay=0.0, grad_clip=1.0, median_wape_weight=0.25,
@@ -145,22 +148,22 @@ class TestTraining(unittest.TestCase):
                     evaluate_splits="validation,calibration", save_predictions=True)
                 with contextlib.redirect_stdout(io.StringIO()):
                     et.train(args)
-                summary = json.loads(
-                    (root / task / "summary.json").read_text())
+                summary = json.loads((run / "summary.json").read_text())
                 key = "wape" if task == "point" else "median_wape"
                 self.assertTrue(np.isfinite(
                     summary["split_metrics"]["validation"][key]))
-            prediction = np.load(root / "quantile" /
-                                 "validation_predictions.npz")["prediction"]
+            run = root / "quantile_gps"
+            prediction = np.load(
+                run / "validation_predictions.npz")["prediction"]
             self.assertEqual(prediction.shape, (2, 4, 3, 3, 8))
             self.assertTrue(np.all(np.diff(prediction, axis=-2) >= 0))
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 et.calibrate(argparse.Namespace(
                     calibration_predictions=str(
-                        root / "quantile" / "calibration_predictions.npz"),
+                        run / "calibration_predictions.npz"),
                     evaluation_predictions=str(
-                        root / "quantile" / "validation_predictions.npz"),
+                        run / "validation_predictions.npz"),
                     alpha=0.2))
             calibration = json.loads(output.getvalue())
             self.assertEqual(len(calibration["corrections"]), 8)

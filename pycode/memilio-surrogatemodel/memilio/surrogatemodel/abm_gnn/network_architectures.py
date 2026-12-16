@@ -28,12 +28,31 @@ and forecast day as a residual to the last observed day (persistence).
 import torch
 import torch.nn.functional as F
 from torch import nn
-from torch_geometric.nn import NNConv
+from torch_geometric.nn import GINEConv, GPSConv, NNConv, TransformerConv
+
+SPATIAL_ENCODERS = ("nnconv", "transformer", "gps", "none")
 
 
 def _embedding(input_dim, hidden_channels):
     return nn.Sequential(nn.Linear(input_dim, hidden_channels), nn.GELU(),
                          nn.LayerNorm(hidden_channels))
+
+
+def _spatial_layer(encoder, hidden, edge_dim, heads, dropout):
+    """One message passing layer of type ``encoder`` (see ``SPATIAL_ENCODERS``)."""
+    if encoder == "nnconv":
+        edge_network = nn.Sequential(nn.Linear(edge_dim, hidden), nn.GELU(),
+                                     nn.Linear(hidden, hidden * hidden))
+        return NNConv(hidden, hidden, edge_network, aggr="mean")
+    if encoder == "transformer":
+        return TransformerConv(hidden, hidden // heads, heads=heads, concat=True, beta=True,
+                               dropout=dropout, edge_dim=edge_dim)
+    if encoder == "gps":
+        local = GINEConv(nn.Sequential(nn.Linear(hidden, 2 * hidden), nn.GELU(),
+                                       nn.Linear(2 * hidden, hidden)), edge_dim=edge_dim)
+        return GPSConv(hidden, local, heads=heads, dropout=dropout, act="gelu",
+                       norm="layer_norm")
+    return nn.Linear(hidden, hidden)
 
 
 class FlatHistoryEncoder(nn.Module):
@@ -51,9 +70,11 @@ class AbmGNN(nn.Module):
     """Encoder, edge-conditioned message passing and horizon decoder.
 
     1. Node embedding = history + static region features + scenario parameters.
-    2. ``num_layers`` NNConv layers whose weights depend on the edge features
-       (residual, LayerNorm, GELU). ``spatial_encoder="none"`` replaces them by
-       node-wise linear layers (ablation without graph).
+    2. ``num_layers`` message passing layers (residual, LayerNorm, GELU):
+       ``nnconv`` (weights depend on the edge features, reference),
+       ``transformer`` (edge-aware graph attention, ``TransformerConv``) or
+       ``gps`` (GraphGPS: local GINE layer plus global attention over all
+       regions). ``none`` uses node-wise linear layers (ablation without graph).
     3. Decoder per forecast day from node embedding, scenario, intervention of
        that day and a learned day embedding: either a transformer over the
        horizon (``horizon_transformer``) or a per-day MLP (``mlp``).
@@ -67,9 +88,12 @@ class AbmGNN(nn.Module):
                  decoder="horizon_transformer", spatial_encoder="nnconv", dropout=0.05,
                  attention_heads=4):
         super().__init__()
-        if decoder not in ("horizon_transformer", "mlp") or spatial_encoder not in ("nnconv", "none"):
+        if decoder not in ("horizon_transformer", "mlp") or spatial_encoder not in SPATIAL_ENCODERS:
             raise ValueError(
                 "Unknown decoder or spatial_encoder.")
+        if hidden_channels % attention_heads:
+            raise ValueError(
+                "hidden_channels must be divisible by attention_heads.")
         self.horizon, self.decoder_type = int(horizon), decoder
         self.spatial_encoder, self.dropout = spatial_encoder, float(dropout)
         hidden = int(hidden_channels)
@@ -84,13 +108,9 @@ class AbmGNN(nn.Module):
         self.convs = nn.ModuleList()
         self.norms = nn.ModuleList()
         for _ in range(num_layers):
-            if spatial_encoder == "nnconv":
-                edge_network = nn.Sequential(nn.Linear(edge_dim, hidden), nn.GELU(),
-                                             nn.Linear(hidden, hidden * hidden))
-                self.convs.append(
-                    NNConv(hidden, hidden, edge_network, aggr="mean"))
-            else:
-                self.convs.append(nn.Linear(hidden, hidden))
+            self.convs.append(_spatial_layer(spatial_encoder, hidden, edge_dim,
+                                             attention_heads, dropout))
+            # Unused for gps, but kept so that all variants share one checkpoint layout.
             self.norms.append(nn.LayerNorm(hidden))
 
         if decoder == "mlp":
@@ -121,8 +141,13 @@ class AbmGNN(nn.Module):
             data.node_history) + self.static_encoder(data.node_static)
         values = self.input_norm(values + scenario[batch])
         for conv, norm in zip(self.convs, self.norms):
-            update = conv(values, data.edge_index, data.edge_attr) \
-                if self.spatial_encoder == "nnconv" else conv(values)
+            if self.spatial_encoder == "gps":
+                # GPSConv contains its own residual connections and normalization.
+                values = conv(values, data.edge_index, batch=batch,
+                              edge_attr=data.edge_attr)
+                continue
+            update = conv(values) if self.spatial_encoder == "none" else \
+                conv(values, data.edge_index, data.edge_attr)
             values = values + F.dropout(norm(F.gelu(update)), p=self.dropout,
                                         training=self.training)
 

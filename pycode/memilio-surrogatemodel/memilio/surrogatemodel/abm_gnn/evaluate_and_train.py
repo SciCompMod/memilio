@@ -45,7 +45,8 @@ import torch
 from torch_geometric.data import Data
 from torch_geometric.loader import DataLoader
 
-from memilio.surrogatemodel.abm_gnn.network_architectures import AbmGNN, monotone_quantiles
+from memilio.surrogatemodel.abm_gnn.network_architectures import (
+    SPATIAL_ENCODERS, AbmGNN, monotone_quantiles)
 
 QUANTILE_LEVELS = (0.1, 0.5, 0.9)
 ACTIVE_STATES = slice(1, 6)  # E, I_NS, I_Sy, I_Sev, I_Crit
@@ -392,7 +393,7 @@ def main():
     tr.add_argument("--decoder", choices=["horizon_transformer", "mlp"],
                     default="horizon_transformer")
     tr.add_argument("--spatial_encoder",
-                    choices=["nnconv", "none"], default="nnconv")
+                    choices=SPATIAL_ENCODERS, default="nnconv")
     tr.add_argument("--hidden_channels", type=int, default=128)
     tr.add_argument("--num_layers", type=int, default=2)
     tr.add_argument("--attention_heads", type=int, default=4)

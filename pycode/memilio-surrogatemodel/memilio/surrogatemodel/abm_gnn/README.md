@@ -28,8 +28,8 @@ split-conformal calibration (CQR).
   and replicates. `build` converts the CSV files into a graph dataset, optionally with
   replicate means and quantiles.
 - **`network_architectures.py`**: `AbmGNN` (encoders for history, static, scenario and
-  intervention features, edge-conditioned message passing with `NNConv`, transformer or
-  MLP decoder over the forecast horizon) and `monotone_quantiles`.
+  intervention features, message passing with `NNConv`, `TransformerConv` or GraphGPS,
+  transformer or MLP decoder over the forecast horizon) and `monotone_quantiles`.
 - **`evaluate_and_train.py`**: `train`, `evaluate`, `references` (persistence,
   leave-one-out replicate mean, split-half noise) and `calibrate` (CQR).
 
@@ -67,9 +67,11 @@ Splits are defined by scenario id. By default, scenarios 800–899 are used for 
 
 `AbmGNN` embeds the history, the static features and the scenario in 128 dimensions each
 and adds them. Two `NNConv` layers follow, whose weights depend on the edge features
-(mean aggregation, residual connection, LayerNorm). The decoder is a transformer over the
-60 forecast days (warm start) or an MLP per day (cold start). The model has about
-4.5 million parameters.
+(mean aggregation, residual connection, LayerNorm). Alternatives are selected with
+`--spatial_encoder`: `transformer` (edge-aware graph attention, `TransformerConv`), `gps`
+(GraphGPS: local GINE layer plus global attention over all regions) and `none` (no
+message passing). The decoder is a transformer over the 60 forecast days (warm start) or
+an MLP per day (cold start). The model has about 4.5 million parameters.
 
 - Point models: the loss is the WAPE of the counts. `--active_loss_weight` and
   `--national_loss_weight` add the WAPE of the active states and of the sum over all

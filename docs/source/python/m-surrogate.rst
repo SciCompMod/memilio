@@ -485,7 +485,7 @@ persons assigned to activities in other regions define the edges.
 
 - ``cpp/examples/abm_surrogate_data_generation.cpp``: C++ generator of the training data (one ABM run per call).
 - ``data_generation.py``: runs the generator for many scenarios and converts the outputs into graph datasets.
-- ``network_architectures.py``: encoder, edge-conditioned message passing (``NNConv``) and horizon decoder.
+- ``network_architectures.py``: encoder, message passing (``NNConv``, ``TransformerConv`` or GraphGPS) and horizon decoder.
 - ``evaluate_and_train.py``: training, evaluation, stochastic reference levels and conformal calibration.
 
 The module requires PyTorch and PyTorch Geometric.
