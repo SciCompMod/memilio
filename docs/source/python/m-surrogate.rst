@@ -475,3 +475,17 @@ Additional Resources
 **Related Documentation:**
 
 - :doc:`MEmilio Simulation Package <m-simulation>`
+
+GNN Surrogate for the Agent-Based Model
+---------------------------------------
+
+The `abm_gnn` module provides a graph neural network surrogate for the mobility-based agent-based model
+(see :doc:`mobility-based ABM <../cpp/mobility_based_abm>`). Regions of one ABM simulation are the nodes of the graph and the
+persons assigned to activities in other regions define the edges.
+
+- ``cpp/examples/abm_surrogate_data_generation.cpp``: C++ generator of the training data (one ABM run per call).
+- ``data_generation.py``: runs the generator for many scenarios and converts the outputs into graph datasets.
+- ``network_architectures.py``: encoder, edge-conditioned message passing (``NNConv``) and horizon decoder.
+- ``evaluate_and_train.py``: training, evaluation, stochastic reference levels and conformal calibration.
+
+The module requires PyTorch and PyTorch Geometric.
