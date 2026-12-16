@@ -21,6 +21,7 @@
 from pyfakefs import fake_filesystem_unittest
 from unittest.mock import patch
 import os
+import random
 import unittest
 import pickle
 import numpy as np
@@ -29,6 +30,9 @@ import tensorflow as tf
 import logging
 import spektral
 
+import memilio.simulation.osecir as osecir
+from memilio.simulation import AgeGroup
+import memilio.surrogatemodel.GNN.data_generation as data_generation
 import memilio.surrogatemodel.GNN.network_architectures as gnn_arch
 import memilio.surrogatemodel.GNN.GNN_utils as utils
 
@@ -482,6 +486,25 @@ class TestSurrogatemodelGNN(fake_filesystem_unittest.TestCase):
 
         with self.assertRaises(ValueError):
             utils.scale_data(data)
+
+    def test_dampings_in_simulation(self):
+        """Test that the dampings (NPIs) are active in the simulation."""
+        results = []
+        for factor in (0.0, 0.9):
+            model = osecir.Model(1)
+            model.parameters.ContactPatterns.cont_freq_mat[0].baseline = \
+                np.array([[10.0]])
+            model.populations[AgeGroup(0),
+                              osecir.InfectionState.Susceptible] = 10000
+            graph = osecir.ModelGraph()
+            graph.add_node(0, model)
+            random.seed(1)
+            results.append(np.asarray(
+                data_generation.run_secir_groups_simulation(
+                    10, [5], [factor], graph, False, 1)[0]))
+        # identical before the damping day, different afterwards
+        np.testing.assert_allclose(results[0][:, :5], results[1][:, :5])
+        self.assertFalse(np.allclose(results[0][:, -1], results[1][:, -1]))
 
 
 if __name__ == '__main__':
