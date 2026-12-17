@@ -155,7 +155,10 @@ int main(int /*argc*/, char* argv[])
 
     py::module_ mod = py::module_::import("PythonTestPkg");
 
-    CarehomePersonData data{0, 0, 0, {}, 0, 2., 0.5};
+    std::vector<CarehomePersonData> data{
+        {0, 0, 0, {}, 0., 2., 0.5},
+        {1, 0, 0, {}, 0., 3., 0.2},
+    };
     mod.attr("carehome_model")(data);
 
     // mio::set_log_level(mio::LogLevel::warn);

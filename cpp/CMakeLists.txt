@@ -28,6 +28,7 @@ option(MEMILIO_ENABLE_IPOPT "Enable numerical optimization with Ipopt, requires 
 option(MEMILIO_ENABLE_PROFILING "Enable runtime performance profiling of memilio." OFF)
 option(MEMILIO_ENABLE_LIKWID_MARKER "Enable performance measuring with likwid markers." OFF)
 option(MEMILIO_USE_JULIA_LIB "Use julia library to model ABM within hospital dynamics." OFF)
+option(MEMILIO_USE_VADERE_COUPLING "Use Vadere to model ABM within carehome dynamics." OFF)
 
 cmake_path(CONVERT "${PROJECT_SOURCE_DIR}/.." TO_CMAKE_PATH_LIST PROJECT_ROOT_NORMALIZED NORMALIZE)
 set(MEMILIO_BASE_DIR "${PROJECT_ROOT_NORMALIZED}" CACHE PATH

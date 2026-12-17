@@ -225,6 +225,13 @@ void Model::perform_mobility(TimePoint t, TimeSpan dt)
     }
 #endif
 
+#ifdef MEMILIO_USE_VADERE_COUPLING
+    const auto hour = (t + dt).hour_of_day();
+    if (hour == 6 || hour == 14 || hour == 22) {
+        // call python carehome function
+    }
+#endif
+
     // check if a person makes a trip
     size_t num_trips = m_trip_list.num_trips();
 
