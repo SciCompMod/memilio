@@ -27,9 +27,18 @@ Please check our [git workflow](https://memilio.readthedocs.io/en/latest/develop
 - [ ] Proper attention to licenses, especially no new third-party software with conflicting license has been added.
 - [ ] (For ABM development) Checked [benchmark results](https://memilio.readthedocs.io/en/latest/development.html#agent-based-model-development) and ran and posted a local test above from before and after development to ensure performance is monitored.
 
+### AI assistance (fill in if AI tools were used, otherwise delete this section)
+
+- [ ] The `AI-assisted` label is set. Tool and model used:
+- What was AI-generated (code, tests, docs) and what did you change by hand?
+- [ ] I have read every changed line and can explain it.
+- [ ] Expected values in new tests were checked by a person, not copied from the code's current output.
+- [ ] No restricted data (partner, health or mobility data) was used in prompts or read by the tool.
+
 ### Checks by code reviewer(s)
 
 - [ ] Corresponding issue(s) is/are linked and addressed.
+- [ ] (For AI-assisted PRs) Parts touching model logic or numerics were reviewed line by line.
 - [ ] Code is clean of development artifacts (no deactivated or commented code lines, no debugging printouts, etc.).
 - [ ] Appropriate **unit tests** have been added, CI passes, code coverage and performance is acceptable (did not decrease).
 - [ ] No large data files added in the whole history of commits(files should in sum not exceed 100 KB, avoid PDFs, Word docs, etc.).

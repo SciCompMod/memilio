@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(/data/**)",
+      "Edit(/data/**)",
+      "Read(**/CredentialsRegio.ini)",
+      "Edit(**/CredentialsRegio.ini)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(~/.ssh/**)",
+      "Bash(git rebase *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(gh pr merge *)",
+      "Bash(getcasedata*)",
+      "Bash(getpopuldata*)",
+      "Bash(getjhdata*)",
+      "Bash(getdividata*)",
+      "Bash(getsimdata*)",
+      "Bash(getcommutermobility*)",
+      "Bash(getvaccinationdata*)",
+      "Bash(gethospitalizationdata*)",
+      "Bash(cleandata*)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "filesystem": {
+      "denyRead": ["./data", "~/.ssh", "~/.aws"]
+    }
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format-edited-file.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
