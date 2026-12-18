@@ -165,7 +165,7 @@ int main()
         model.assign_location(pid, icu, mio::abm::ActivityType::ICU);
         //assign work/school to people depending on their age
         if (person.get_age() == age_group_5_to_14) {
-            model.assign_location(pid, school, mio::abm::ActivityType::School);
+            model.assign_location(pid, school, mio::abm::ActivityType::Education);
         }
         if (person.get_age() == age_group_15_to_34 || person.get_age() == age_group_35_to_59) {
             model.assign_location(pid, work, mio::abm::ActivityType::Work);

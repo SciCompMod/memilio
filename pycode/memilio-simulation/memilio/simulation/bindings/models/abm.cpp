@@ -71,7 +71,7 @@ PYBIND11_MODULE(_simulation_abm, m)
 
     pymio::iterable_enum<mio::abm::ActivityType>(m, "ActivityType")
         .value("Home", mio::abm::ActivityType::Home)
-        .value("School", mio::abm::ActivityType::School)
+        .value("Education", mio::abm::ActivityType::Education)
         .value("Work", mio::abm::ActivityType::Work)
         .value("Recreation", mio::abm::ActivityType::Recreation)
         .value("BasicsShop", mio::abm::ActivityType::BasicsShop)
@@ -231,8 +231,6 @@ PYBIND11_MODULE(_simulation_abm, m)
                 self.get_trip_list() = list;
             },
             py::return_value_policy::reference_internal)
-        .def_property("use_mobility_rules", py::overload_cast<>(&mio::abm::Model::use_mobility_rules, py::const_),
-                      py::overload_cast<bool>(&mio::abm::Model::use_mobility_rules))
         .def_readwrite("parameters", &mio::abm::Model::parameters)
         .def_property(
             "testing_strategy", py::overload_cast<>(&mio::abm::Model::get_testing_strategy, py::const_),

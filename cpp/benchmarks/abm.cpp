@@ -52,7 +52,7 @@ mio::abm::Simulation<> make_simulation(size_t num_persons, std::initializer_list
     }
 
     //create other locations
-    for (auto types : {std::make_pair(mio::abm::LocationType::School, mio::abm::ActivityType::School),
+    for (auto types : {std::make_pair(mio::abm::LocationType::School, mio::abm::ActivityType::Education),
                        std::make_pair(mio::abm::LocationType::Work, mio::abm::ActivityType::Work),
                        std::make_pair(mio::abm::LocationType::Recreation, mio::abm::ActivityType::Recreation),
                        std::make_pair(mio::abm::LocationType::BasicsShop, mio::abm::ActivityType::BasicsShop),

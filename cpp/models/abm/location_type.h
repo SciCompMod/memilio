@@ -33,13 +33,15 @@ namespace abm
 enum class LocationType : std::uint32_t
 {
     Home = 0,
+    Daycare, // kindergarden and preschool
     School,
-    Office,
-    Work, // other workplaces than offices, e.g. factories
+    University,
+    Work, // generic workplace, e.g. office, factory, etc.
     Recreation, // TODO: differentiate different kinds
     BasicsShop, // groceries and other necessities
     Hospital,
     ICU,
+    CareHome,
     Car,
     PublicTransport,
     TransportWithoutContact, // all ways of travel with no contact to other people, e.g. biking or walking

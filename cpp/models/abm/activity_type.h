@@ -33,7 +33,7 @@ namespace abm
 enum class ActivityType : std::uint32_t
 {
     Home = 0,
-    School,
+    Education, // school, university, daycare
     Work,
     Recreation, // TODO: differentiate different kinds
     BasicsShop, // groceries and other necessities

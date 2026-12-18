@@ -21,15 +21,20 @@
 #define MIO_ABM_MOBILITY_RULES_H
 
 #include "abm/activity_type.h"
-#include "abm/activity_type.h"
 #include "abm/parameters.h"
 #include "abm/time.h"
 #include "abm/person.h"
+
+#include <vector>
 
 namespace mio
 {
 namespace abm
 {
+
+/// @brief Function pointer type of the rules for mobility between Location%s.
+using MobilityRuleType = ActivityType (*)(PersonalRandomNumberGenerator&, const Person&, TimePoint, TimeSpan,
+                                          const Parameters&);
 
 /**
  * @name Rules for mobility between Location%s.
@@ -74,6 +79,18 @@ ActivityType go_to_work(PersonalRandomNumberGenerator& rng, const Person& person
                         const Parameters& params);
 
 /**
+ * @brief Small children go to daycare in the morning and return later in the day.
+ */
+ActivityType go_to_daycare(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint t, TimeSpan dt,
+                           const Parameters& params);
+
+/**
+ * @brief University students go to university in the morning and return later in the day.
+ */
+ActivityType go_to_university(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint t, TimeSpan dt,
+                              const Parameters& params);
+
+/**
  * @brief Person%s who are in quarantine should go home.
  */
 ActivityType go_to_quarantine(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint /*t*/,
@@ -103,6 +120,13 @@ ActivityType return_home_when_recovered(PersonalRandomNumberGenerator& rng, cons
 ActivityType get_buried(PersonalRandomNumberGenerator& rng, const Person& person, TimePoint t, TimeSpan dt,
                         const Parameters& params);
 /**@}*/
+
+/**
+ * @brief Get the default mobility rules.
+ * The order of the rules matters, as at most one rule is applied per Person and time step.
+ * @return Vector with the default mobility rules, in the order in which they are checked.
+ */
+std::vector<MobilityRuleType> default_mobility_rules();
 
 } // namespace abm
 } // namespace mio

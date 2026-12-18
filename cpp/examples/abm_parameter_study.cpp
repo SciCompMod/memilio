@@ -153,7 +153,7 @@ mio::abm::Model make_model(const mio::RandomNumberGenerator& rng)
         model.assign_location(id, icu, mio::abm::ActivityType::ICU);
         //assign work/school to people depending on their age
         if (person.get_age() == age_group_5_to_14) {
-            model.assign_location(id, school, mio::abm::ActivityType::School);
+            model.assign_location(id, school, mio::abm::ActivityType::Education);
         }
         if (person.get_age() == age_group_15_to_34 || person.get_age() == age_group_35_to_59) {
             model.assign_location(id, work, mio::abm::ActivityType::Work);
@@ -177,8 +177,8 @@ class StudySimulation : public mio::abm::Simulation<>
 public:
     StudySimulation(mio::abm::Model&& model, mio::abm::TimePoint t0)
         : Simulation(t0, std::move(model))
-        , history_detailed{Eigen::Index((size_t)mio::abm::LocationType::Count *
-                                        get_model().parameters.get_num_groups())}
+        , history_detailed{
+              Eigen::Index((size_t)mio::abm::LocationType::Count * get_model().parameters.get_num_groups())}
     {
     }
 

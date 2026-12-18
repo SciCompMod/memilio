@@ -197,7 +197,15 @@ public:
     void set_assigned_location(ActivityType activity_type, LocationId id, int model_id);
 
     /**
+     * @brief Check whether the Person has at least one assigned Location for the given ActivityType.
+     * @param[in] activity_type #ActivityType of interest.
+     * @return True if at least one Location is assigned for activity_type.
+     */
+    bool has_assigned_location(ActivityType activity_type) const;
+
+    /**
      * @brief Returns the index of an assigned Location of the Person. The index is uniformly sampled from the LocationIds of the assigned ActivityType.
+     * The Person must have at least one assigned Location of this type, see has_assigned_location.
      * @param[in] activity_type #ActivityType of the assigned Location.
      * @param[in] rng RandomNumberGenerator for sampling the index of the assigned LocationId.
      * @return The index in the LocationId and the model id of the assigned Location.
@@ -243,22 +251,30 @@ public:
     TimeSpan get_go_to_work_time(const Parameters& params) const;
 
     /**
-     * @brief Draw if the Person goes to school or stays at home during lockdown.
-     * Every Person has a random number that determines if they go to school in case of a lockdown.
+     * @brief Draw if the Person goes to education or stays at home during lockdown.
+     * Every Person has a random number that determines if they go to education in case of a lockdown.
      * @param[in] t The TimePoint of interest. Usually the current time of the Simulation.
      * @param[in] params Parameters that describe the mobility between Location%s.
-     * @return True if the Person goes to school.
+     * @return True if the Person goes to education.
      */
-    bool goes_to_school(TimePoint t, const Parameters& params) const;
+    bool goes_to_education(TimePoint t, const Parameters& params) const;
 
     /**
-     * @brief Draw at what time the Person goes to work.
-     * Every Person has a random number to determine what time to go to school.
-     * Depending on this number Person decides what time has to go to school.
-     * @param[in] params Parameters that describe the mobility between Location%s.
-     * @return The time of going to school.
+     * @brief Draw if the Person goes to university.
+     * Every Person has a random number that determines if they go to university.
+     * @param[in] params Model parameters. Include the university ration per age group.
+     * @return True if the Person goes to university.
      */
-    TimeSpan get_go_to_school_time(const Parameters& params) const;
+    bool goes_to_university(const Parameters& params) const;
+
+    /**
+     * @brief Draw at what time the Person goes to education facility. This includes daycare, school and university.
+     * Every Person has a random number to determine what time to go to the respective education facility.
+     * Depending on this number Person decides what time has to go to education.
+     * @param[in] params Parameters that describe the mobility between Location%s.
+     * @return The time of going to education.
+     */
+    TimeSpan get_go_to_education_time(const Parameters& params) const;
 
     /**
      * @brief Answers the question if a Person is currently in quarantine.
@@ -428,9 +444,9 @@ public:
             .add("age_group", m_age)
             .add("time_at_location", m_time_at_location)
             .add("rnd_workgroup", m_random_workgroup)
-            .add("rnd_schoolgroup", m_random_schoolgroup)
+            .add("rnd_educationgroup", m_random_educationgroup)
             .add("rnd_go_to_work_hour", m_random_goto_work_hour)
-            .add("rnd_go_to_school_hour", m_random_goto_school_hour)
+            .add("rnd_go_to_education_hour", m_random_goto_education_hour)
             .add("mask", m_mask)
             .add("compliance", m_compliance)
             .add("cells", m_cells)
@@ -472,9 +488,10 @@ private:
     ScalarType
         m_random_workgroup; ///< Value to determine if the Person goes to work or works from home during lockdown.
     ScalarType
-        m_random_schoolgroup; ///< Value to determine if the Person goes to school or stays at home during lockdown.
+        m_random_educationgroup; ///< Value to determine if the Person goes to education or stays at home during lockdown.
     ScalarType m_random_goto_work_hour; ///< Value to determine at what time the Person goes to work.
-    ScalarType m_random_goto_school_hour; ///< Value to determine at what time the Person goes to school.
+    ScalarType m_random_goto_education_hour; ///< Value to determine at what time the Person goes to education.
+    ScalarType m_random_universitygroup; ///< Value to determine if the Person goes to university or not.
     Mask m_mask; ///< The Mask of the Person.
     std::vector<ScalarType>
         m_compliance; ///< Vector of compliance values for all #InterventionType%s. Values from 0 to 1.
