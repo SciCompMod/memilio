@@ -193,6 +193,10 @@ if(MEMILIO_HAS_JSONCPP)
     target_compile_options(cli_example PRIVATE ${MEMILIO_CXX_FLAGS_ENABLE_WARNING_ERRORS})
 endif()
 
+add_executable(csv_serializer_example csv_serializer.cpp)
+target_link_libraries(csv_serializer_example PRIVATE memilio)
+target_compile_options(csv_serializer_example PRIVATE ${MEMILIO_CXX_FLAGS_ENABLE_WARNING_ERRORS})
+
 if(MEMILIO_HAS_JSONCPP)
     add_executable(serialize_example serialize.cpp)
     target_link_libraries(serialize_example PRIVATE memilio)

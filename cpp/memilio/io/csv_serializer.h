@@ -17,8 +17,8 @@
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-#ifndef MIO_IO_BINARY_SERIALIZER_H
-#define MIO_IO_BINARY_SERIALIZER_H
+#ifndef MIO_IO_CSV_SERIALIZER_H
+#define MIO_IO_CSV_SERIALIZER_H
 
 #include "memilio/io/io.h"
 #include "memilio/io/serializer_base.h"
@@ -26,50 +26,46 @@
 #include "memilio/utils/logging.h"
 
 #include <algorithm>
-#include <boost/smart_ptr/make_shared_array.hpp>
 #include <cassert>
-#include <concepts>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <functional>
-#include <iomanip>
 #include <ios>
-#include <istream>
 #include <iterator>
 #include <list>
 #include <memory>
-#include <ostream>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace mio
 {
+
+enum CsvIOFlag
+{
+    IOF_CSV_NoHeader      = 1 << 10,
+    IOF_CSV_NoContext     = 1 << 11,
+    IOF_CSV_TrailingComma = 1 << 12,
+    IOF_CSV_ScanOnly      = 1 << 13,
+};
 
 // namespace for fixed special values
 namespace CsvGlyph
 {
 
 static constexpr std::string_view line_feed     = "\r\n"; // use CRLF, independent of platorm
-static constexpr std::string::value_type delim  = ','; // a simple comma, no spaces
+static constexpr std::string::value_type comma  = ','; // a simple comma, no spaces
 static constexpr std::string::value_type quote  = '"';
 static constexpr std::string_view escape_list   = ",\"\r\n"; // characters to escape
-static constexpr std::string use_parent_context = "\0"; // a string indicating that the context did not change
+static constexpr std::string use_parent_context = {static_cast<char>(21)}; // indicates that the context did not change
+// Note: char 21 is a non-alphanumeric character (NAK), so it should never be used in a type name
+static constexpr StatusCode scan_only_code = StatusCode(-1);
 
 } // namespace CsvGlyph
-
-enum CsvIOFlags
-{
-    IOF_CSV_DisableHeader       = 1 << 0,
-    IOF_CSV_WriteTrailingComma  = 1 << 0,
-    IOF_CSV_OnlyUseTypeInHeader = 1 << 1,
-};
 
 // handling both input and output would require handling several special cases (lists, optionals) and annoying
 // workarounds (istream vs. ostream). using a virtual class allows specializing for a single purpose
@@ -81,18 +77,28 @@ public:
     struct Optional {
     };
 
-    CsvStreamBase(char context_delim = ':')
+    CsvStreamBase(int flags, char context_delim)
         : m_delim(context_delim)
-        , m_write_header(true)
+        , m_flags(flags)
     {
     }
-    virtual ~CsvStreamBase() = default;
+
+    CsvStreamBase(CsvStreamBase&)             = delete;
+    CsvStreamBase(CsvStreamBase&&)            = delete;
+    CsvStreamBase& operator=(CsvStreamBase&)  = delete;
+    CsvStreamBase& operator=(CsvStreamBase&&) = delete;
+    virtual ~CsvStreamBase()                  = default;
 
     void write(const std::string& type, std::string value)
     {
         // write header if needed
-        if (m_write_header) {
-            m_header.emplace_back(full_context(type));
+        if (!has_flag(IOF_CSV_NoHeader)) {
+            if (has_flag(IOF_CSV_NoContext)) {
+                m_header.emplace_back(type); // TODO: check for duplicates and log warn/error or fail?
+            }
+            else {
+                m_header.emplace_back(full_context(type));
+            }
         }
         // store formatted value
         m_row.emplace_back(std::move(value));
@@ -108,12 +114,12 @@ public:
 
     bool is_top_level() const
     {
-        return m_context.empty();
+        return m_level == 0;
     }
 
     std::string current_context() const
     {
-        if (is_top_level()) {
+        if (m_context.empty()) {
             return {};
         }
         return m_context.back();
@@ -121,39 +127,50 @@ public:
 
     std::string full_context() const
     {
-        if (is_top_level()) {
+        if (m_context.empty()) {
             return {};
         }
-        auto c        = m_context.begin();
-        std::string s = *c++;
-        for (; c != m_context.end(); ++c) {
-            s += m_delim + *c;
+        auto itr            = m_context.begin();
+        std::string context = *itr++;
+        for (; itr != m_context.end(); ++itr) {
+            context += m_delim + *itr;
         }
-        return s;
+        return context;
     }
 
     std::string full_context(std::string type) const
     {
-        return is_top_level() ? type : full_context() + m_delim + type;
+        if (type == CsvGlyph::use_parent_context) {
+            return full_context();
+        }
+        return m_context.empty() ? type : full_context() + m_delim + type;
     }
 
     void disable_header()
     {
-        m_write_header = false;
+        m_flags |= IOF_CSV_NoHeader;
         m_header.clear();
     }
 
     void push_context(std::string type)
     {
-        assert((!type.empty()) && "Malformed serialize call");
+        assert((!type.empty() || has_flag(IOF_CSV_NoHeader)) && "Malformed serialize call");
 
-        m_context.emplace_back(std::move(type));
+        if (!skip_context(type)) {
+            m_context.emplace_back(std::move(type));
+        }
+        ++m_level;
     }
 
-    void pop_context()
+    void pop_context(const std::string& type)
     {
-        assert(m_context.size() > 0); // should never fail
-        m_context.pop_back();
+        assert(m_level > 0); // should never fail
+
+        --m_level;
+        if (!skip_context(type)) {
+            assert(type == m_context.back());
+            m_context.pop_back();
+        }
         // when reaching top level (again), finalize row
         if (is_top_level()) {
             finalize_row();
@@ -163,88 +180,89 @@ public:
     // rfc 4180 compliant
     static void write_csv_value(std::ostream& out, std::string_view str)
     {
-        size_t pos = str.find_first_of(CsvGlyph::escape_list);
-        if (pos == std::string::npos) {
+        size_t head = str.find_first_of(CsvGlyph::escape_list);
+        if (head == std::string::npos) {
             out << std::move(str);
             return;
         }
-        size_t last_pos = 0;
-        pos             = str.find(CsvGlyph::quote, pos); // check if pos is a ", or find next
+        size_t tail = 0;
+        head        = str.find(CsvGlyph::quote, head); // check if head is a ", or find next
         out << CsvGlyph::quote;
-        while (pos != std::string::npos) {
-            out << str.substr(last_pos, pos - last_pos) << CsvGlyph::quote;
-            last_pos = pos;
-            pos      = str.find(CsvGlyph::quote, pos + 1); // find next "
+        while (head != std::string::npos) {
+            out << str.substr(tail, head - tail) << CsvGlyph::quote;
+            tail = head;
+            head = str.find(CsvGlyph::quote, head + 1); // find next "
         }
-        out << str.substr(last_pos) << CsvGlyph::quote;
+        out << str.substr(tail) << CsvGlyph::quote;
     }
 
     IOResult<void> read_csv_row(std::istream& in)
     {
-        std::string line;
-        std::getline(in, line);
+        std::string line_string;
+        std::getline(in, line_string);
         if (!in) {
             return failure(StatusCode::EndOfFile, "Reached end of Table");
         }
-        if (line.back() == CsvGlyph::line_feed.front()) { // remove carriage return
-            line.pop_back();
-        }
-        if (line.back() == CsvGlyph::delim) { // remove trailing ,
-            line.pop_back();
+        if (line_string.back() == CsvGlyph::line_feed.front()) {
+            line_string.pop_back();
         }
 
-        size_t pos = 0;
+        size_t tail = 0; // position in line at start of (a subsection of) value
+        size_t head = std::string::npos; // search head looking for commas or quotes
         std::string value;
-        while (pos < line.size()) {
-            if (line[pos] == CsvGlyph::quote) {
-                auto pos2 = line.find(CsvGlyph::quote, pos + 1);
+        std::string_view line(line_string);
+        while (tail < line.size()) {
+            if (line[tail] != CsvGlyph::quote) { // read non-quoted value
+                head = line.find(CsvGlyph::comma, tail + 1);
+                value.append(line.substr(tail, head - tail));
+                if (head != std::string::npos) {
+                    tail = head + 1;
+                }
+                else {
+                    tail = head;
+                }
+            }
+            else { // read quoted value, handling escaped quotes and multi-line values
+                head = line.find(CsvGlyph::quote, tail + 1);
                 // search for the final quote, while handling escaped quotes and newlines
-                while ((pos2 + 1 < line.size() && line[pos2 + 1] == CsvGlyph::quote) || pos2 == std::string::npos) {
-                    if (pos2 == std::string::npos) {
-                        value.append(line.begin() + pos + 1, line.end());
-                        value += '\n';
-                        line.clear();
-                        if (!std::getline(in, line)) {
+                while ((head + 1 < line.size() && line[head + 1] == CsvGlyph::quote) || head == std::string::npos) {
+                    if (head != std::string::npos) {
+                        value.append(line.substr(tail + 1, head - tail));
+                        tail = head + 1;
+                        head = line.find(CsvGlyph::quote, tail + 1);
+                    }
+                    else {
+                        value.append(line.substr(tail + 1)).append(1, '\n');
+                        line_string.clear();
+                        if (!std::getline(in, line_string)) {
                             return failure(StatusCode::InvalidValue,
                                            "Unexpected read error while looking for double quote.");
                         }
-                        pos =
-                            -1; // TODO: needed to negate skipping unwanted chars. switch to unsigned so this does not under/overflow?
-                        pos2 = line.find(CsvGlyph::quote, 0);
-                    }
-                    else {
-                        value.append(line.begin() + pos + 1, line.begin() + pos2 + 1);
-                        pos  = pos2 + 1;
-                        pos2 = line.find(CsvGlyph::quote, pos + 1);
+                        if (line_string.back() == CsvGlyph::line_feed.front()) {
+                            line_string.pop_back();
+                        }
+                        line = std::string_view(line_string);
+                        tail = -1; // usually we skip an escaped char (via tail + 1), but here we already skipped \n
+                        head = line.find(CsvGlyph::quote, 0);
                     }
                 }
-                if (pos2 == line.size() - 1) { // end of line
-                    value.append(line.begin() + pos + 1, line.end() - 1);
-                    pos = std::string::npos;
-                }
-                else if (line[pos2 + 1] == CsvGlyph::delim) { // next value
-                    value.append(line.begin() + pos + 1, line.begin() + pos2);
-                    pos = pos2 + 2;
+                if (head == line.size() - 1 || (head + 1 < line.size() && line[head + 1] == CsvGlyph::comma)) {
+                    value.append(line.substr(tail + 1, head - tail - 1)); // drop trailing quote
+                    tail = head + 2; // skip comma; ends while if larger than line.size (also, head + 2 <= npos)
                 }
                 else {
                     return failure(StatusCode::InvalidValue, "Encountered non-standard formatting (see RFC 4180).");
-                }
-            }
-            else {
-                auto pos2 = line.find(CsvGlyph::delim, pos + 1);
-                if (pos2 == std::string::npos) {
-                    value.append(line.begin() + pos, line.end());
-                    pos = pos2;
-                }
-                else {
-                    value.append(line.begin() + pos, line.begin() + pos2);
-                    pos = pos2 + 1;
                 }
             }
             m_row.emplace_back();
             std::swap(value, m_row.back());
         }
         return success();
+    }
+
+    bool has_flag(CsvIOFlag flag) const
+    {
+        return m_flags & flag;
     }
 
 protected:
@@ -254,15 +272,22 @@ protected:
     std::vector<std::string> m_row;
     std::vector<std::string> m_header;
 
+private:
+    bool skip_context(const std::string& type) const
+    {
+        return is_top_level() || (type == CsvGlyph::use_parent_context);
+    }
+
     char m_delim;
-    bool m_write_header;
+    int m_flags;
+    size_t m_level = 0;
 };
 
 class CsvStreamWriter : public CsvStreamBase
 {
 public:
-    CsvStreamWriter(std::ostream& out, char context_delim = ':')
-        : CsvStreamBase(context_delim)
+    CsvStreamWriter(std::ostream& out, int flags, char context_delim = ':')
+        : CsvStreamBase(flags, context_delim)
         , m_stream(out)
     {
     }
@@ -270,21 +295,29 @@ public:
 protected:
     void finalize_row() override
     {
-        if (m_write_header) {
+        assert(m_row.size() > 0);
+        assert(m_header.size() > 0 || has_flag(IOF_CSV_NoHeader));
+        if (!has_flag(IOF_CSV_NoHeader)) {
             auto header_itr = m_header.begin();
             m_stream << *header_itr++;
             for (; header_itr != m_header.end(); ++header_itr) {
-                m_stream << CsvGlyph::delim << *header_itr;
+                m_stream << CsvGlyph::comma << *header_itr;
+            }
+            if (has_flag(IOF_CSV_TrailingComma)) {
+                m_stream << CsvGlyph::comma;
             }
             m_stream << CsvGlyph::line_feed;
-            m_write_header = false;
+            disable_header();
         }
         auto row_itr = m_row.begin();
         write_csv_value(m_stream, *row_itr);
         row_itr++;
         for (; row_itr != m_row.end(); ++row_itr) {
-            m_stream << CsvGlyph::delim;
+            m_stream << CsvGlyph::comma;
             write_csv_value(m_stream, *row_itr);
+        }
+        if (has_flag(IOF_CSV_TrailingComma)) {
+            m_stream << CsvGlyph::comma;
         }
         m_stream << CsvGlyph::line_feed;
         m_row.clear();
@@ -297,7 +330,8 @@ private:
 class CsvStreamStringWriter : public CsvStreamBase
 {
 public:
-    CsvStreamStringWriter()
+    CsvStreamStringWriter(int flags, char context_delim = ':')
+        : CsvStreamBase(flags, context_delim)
     {
         disable_header();
     }
@@ -314,7 +348,7 @@ protected:
         write_csv_value(m_stream, *row_itr);
         row_itr++;
         for (; row_itr != m_row.end(); ++row_itr) {
-            m_stream << CsvGlyph::delim;
+            m_stream << CsvGlyph::comma;
             write_csv_value(m_stream, *row_itr);
         }
         m_row.clear();
@@ -324,37 +358,74 @@ private:
     std::ostringstream m_stream;
 };
 
+class CsvHeaderScanner : public CsvStreamBase
+{
+public:
+    CsvHeaderScanner(int flags, char context_delim)
+        : CsvStreamBase(flags | IOF_CSV_ScanOnly, context_delim)
+    {
+    }
+
+    IOResult<std::string> read(const std::string& type) override
+    {
+        if (has_flag(IOF_CSV_NoContext)) {
+            m_header.emplace_back(type); // TODO: check for duplicates and log warn/error or fail?
+        }
+        else {
+            m_header.emplace_back(full_context(type));
+        }
+        return success();
+    }
+
+    std::vector<std::string>&& get_header() &&
+    {
+        assert(has_flag(IOF_CSV_ScanOnly));
+        return std::move(m_header);
+    }
+
+protected:
+    void finalize_row() override
+    {
+        m_row.clear();
+    }
+};
+
 class CsvStreamReader : public CsvStreamBase
 {
-
 public:
-    CsvStreamReader(std::istream& in, char context_delim = ':')
-        : CsvStreamBase(context_delim)
-        , m_row_position(0)
+    CsvStreamReader(std::istream& in, std::vector<std::string> header, int flags, char context_delim = ':')
+        : CsvStreamBase(flags, context_delim)
         , m_stream(in)
     {
-        disable_header();
-        m_stream.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        assert(header.size() < tombstone);
+        m_header.swap(header);
     }
 
     IOResult<std::string> read(const std::string& type) override
     {
         mio::unused(type);
         if (m_row.empty()) {
-            auto result = read_csv_row(m_stream);
-            if (!result) {
-                return failure(result.error());
-            }
+            BOOST_OUTCOME_TRY(read_csv_row(m_stream));
             m_row_position = 0;
         }
+        if (m_first_read) {
+            BOOST_OUTCOME_TRY(map_header());
+            m_first_read = false;
+        }
+        if (!m_type_map.empty()) {
+            std::string lookup_type = has_flag(IOF_CSV_NoContext) ? type : full_context(type);
+            auto itr                = m_type_map.find(lookup_type);
+            if (itr == m_type_map.end() || itr->second == tombstone) {
+                return failure(StatusCode::KeyNotFound, lookup_type);
+            }
+            return success(m_row[itr->second]);
+        }
         if (m_row_position >= m_row.size()) {
-            return failure(StatusCode::InvalidFileFormat, "While reading " + full_context(type));
+            return failure(StatusCode::InvalidFileFormat, "Expected value for " + full_context(type));
         }
         return success(m_row[m_row_position++]);
     }
 
-    // make a scan-header reader to "quickly" go through all deserialize calls to collect context:type words?
-    // create and pass this map to allow reordering?
 protected:
     void finalize_row() override
     {
@@ -362,17 +433,49 @@ protected:
     }
 
 private:
-    size_t m_row_position;
+    IOResult<void> map_header()
+    {
+        if (!has_flag(IOF_CSV_NoHeader)) {
+            for (auto&& type : m_header) {
+                auto [_, new_entry] = m_type_map.insert({type, tombstone});
+                if (!new_entry) {
+                    return failure(
+                        StatusCode::InvalidFileFormat,
+                        "Header has duplicate keys, and cannot be used. Export without setting IOF_CSV_NoContext."
+                        " If the values appear in the default order, try skipping the header.");
+                }
+            }
+            m_header.clear();
+            size_t i = 0;
+            for (auto& type : m_row) {
+                auto [_, new_entry] = m_type_map.insert_or_assign(type, i++);
+                if (new_entry) {
+                    mio::log_info("Unknown key {}. Assuming first row contains values.", type);
+                    m_type_map.clear();
+                    return success();
+                }
+            }
+            if (i != m_type_map.size()) {
+                return failure(StatusCode::InvalidFileFormat, "Missing keys in header.");
+            }
+        }
+        m_row.clear();
+        BOOST_OUTCOME_TRY(read_csv_row(m_stream));
+        return success();
+    }
+
+    std::unordered_map<std::string, size_t> m_type_map;
+    bool m_first_read                 = true;
+    static constexpr size_t tombstone = -1;
+    size_t m_row_position{};
     std::istream& m_stream;
 };
 
 class CsvStreamStringReader : public CsvStreamBase
 {
-
 public:
-    CsvStreamStringReader(std::string input, char context_delim = ':')
-        : CsvStreamBase(context_delim)
-        , m_row_position(0)
+    CsvStreamStringReader(std::string input, int flags, char context_delim = ':')
+        : CsvStreamBase(flags, context_delim)
         , m_stream(std::move(input))
     {
         disable_header();
@@ -401,7 +504,7 @@ protected:
     }
 
 private:
-    size_t m_row_position;
+    size_t m_row_position{};
     std::istringstream m_stream;
 };
 
@@ -411,30 +514,32 @@ concept IsTriviallyCsvWritable = std::is_scalar_v<T> || std::is_convertible_v<T,
 class CsvSerializerObject : public SerializerBase
 {
 public:
-    CsvSerializerObject(std::shared_ptr<IOStatus> status, int flags, std::shared_ptr<CsvStreamBase> stream,
-                        std::string type)
+    CsvSerializerObject(std::shared_ptr<CsvStreamBase> stream, std::string type, std::shared_ptr<IOStatus> status,
+                        int flags)
         : SerializerBase(status, flags)
         , m_stream(std::move(stream))
-        , m_new_context(type != CsvGlyph::use_parent_context)
+        , m_type(std::move(type))
     {
         assert(m_stream != nullptr);
         assert(m_status != nullptr);
-        if (m_new_context) {
-            m_stream->push_context(std::move(type));
-        }
+        m_stream->push_context(m_type);
     }
 
-    CsvSerializerObject() = delete;
+    CsvSerializerObject()                                      = delete;
+    CsvSerializerObject(CsvSerializerObject&&)                 = delete;
+    CsvSerializerObject(const CsvSerializerObject&)            = delete;
+    CsvSerializerObject& operator=(CsvSerializerObject&&)      = delete;
+    CsvSerializerObject& operator=(const CsvSerializerObject&) = delete;
 
     ~CsvSerializerObject()
     {
-        if (m_new_context && status().is_ok()) {
-            m_stream->pop_context();
+        if (status().is_ok() || status().code() == CsvGlyph::scan_only_code) {
+            m_stream->pop_context(m_type);
         }
     }
 
     template <IsTriviallyCsvWritable T>
-    static IOResult<std::string> convert_to_string(const T& value)
+    IOResult<std::string> convert_to_string(const T& value) const
     {
         if constexpr (std::is_convertible_v<T, std::string>) {
             return value;
@@ -449,14 +554,15 @@ public:
                 sstream << value;
             }
             if (!sstream) {
-                return failure(StatusCode::InvalidValue, "Failed to parse value into string.");
+                return failure(StatusCode::InvalidValue,
+                               "Failed to parse value for " + m_stream->full_context(m_type) + " into string.");
             }
             return std::move(sstream).str();
         }
     }
 
     template <IsTriviallyCsvWritable T>
-    static IOResult<void> convert_from_string(std::string s, T& value)
+    IOResult<void> convert_from_string(std::string s, T& value) const
     {
         if constexpr (std::is_convertible_v<T, std::string>) {
             value = s;
@@ -472,7 +578,8 @@ public:
                 sstream >> value;
             }
             if (!sstream) {
-                return failure(StatusCode::InvalidValue, "Failed to parse \"" + s + "\" into a value.");
+                return failure(StatusCode::InvalidValue, "Failed to parse \"" + sstream.str() + "\" into a value for " +
+                                                             m_stream->full_context(m_type) + ".");
             }
         }
         return success();
@@ -502,6 +609,10 @@ public:
     IOResult<T> expect_element(const std::string& type, Tag<T> tag)
     {
         mio::unused(tag);
+        if (m_stream->has_flag(IOF_CSV_ScanOnly)) {
+            mio::unused(m_stream->read(type));
+            return failure(CsvGlyph::scan_only_code);
+        }
         if (status().is_error()) {
             return failure(*m_status);
         }
@@ -533,7 +644,7 @@ private:
     }
 
     std::shared_ptr<CsvStreamBase> m_stream;
-    bool m_new_context;
+    std::string m_type;
 };
 
 class CsvSerializerContext : public SerializerBase
@@ -549,12 +660,12 @@ public:
 
     CsvSerializerObject create_object(std::string type)
     {
-        return {m_status, m_flags, m_stream, std::move(type)};
+        return {m_stream, std::move(type), m_status, m_flags};
     }
 
     CsvSerializerObject expect_object(std::string type)
     {
-        return {m_status, m_flags, m_stream, std::move(type)};
+        return {m_stream, std::move(type), m_status, m_flags};
     }
 
     template <IsTriviallyCsvWritable T>
@@ -627,7 +738,9 @@ void CsvSerializerObject::add_element(const std::string& type, const T& value)
     m_stream->push_context(type);
     auto ctxt = CsvSerializerContext(m_stream, m_status, m_flags);
     serialize(ctxt, value);
-    m_stream->pop_context();
+    if (m_status->is_ok()) {
+        m_stream->pop_context(type);
+    }
 }
 
 template <class Iter>
@@ -636,7 +749,8 @@ void CsvSerializerObject::add_list(const std::string& type, Iter a, Iter b)
     if (status().is_error()) {
         return;
     }
-    auto list = std::make_shared<CsvStreamStringWriter>();
+    auto list = std::make_shared<CsvStreamStringWriter>(m_flags);
+    list->push_context(m_stream->full_context(type));
     { // use scope so that we can cleanly move the string out of the shared_ptr below
         auto ctxt = CsvSerializerContext(list, m_status, m_flags);
         auto obj  = ctxt.create_object("List");
@@ -644,6 +758,9 @@ void CsvSerializerObject::add_list(const std::string& type, Iter a, Iter b)
         for (auto itr = a; itr != b; ++itr) {
             obj.add_element("Item", *itr);
         }
+    }
+    if (m_status->is_ok()) {
+        list->pop_context(m_stream->full_context(type));
     }
     add_element(type, std::move(*list).string());
 }
@@ -654,7 +771,8 @@ void CsvSerializerObject::add_optional(const std::string& type, const T* value)
     if (status().is_error()) {
         return;
     }
-    auto optional = std::make_shared<CsvStreamStringWriter>();
+    auto optional = std::make_shared<CsvStreamStringWriter>(m_flags);
+    optional->push_context(m_stream->full_context(type));
     { // use scope so that we can cleanly move the string out of the shared_ptr below
         auto ctxt = CsvSerializerContext(optional, m_status, m_flags);
         auto obj  = ctxt.create_object("Optional");
@@ -663,6 +781,9 @@ void CsvSerializerObject::add_optional(const std::string& type, const T* value)
             obj.add_element("Value", *value);
         }
     }
+    if (m_status->is_ok()) {
+        optional->pop_context(m_stream->full_context(type));
+    }
     add_element(type, std::move(*optional).string());
 }
 
@@ -670,42 +791,54 @@ template <class T>
     requires(!IsTriviallyCsvWritable<T>)
 IOResult<T> CsvSerializerObject::expect_element(const std::string& type, Tag<T> tag)
 {
-    if (status().is_error()) {
+    if (status().is_error() && status().code() != CsvGlyph::scan_only_code) {
         return failure(*m_status);
     }
     m_stream->push_context(type);
     auto ctxt   = CsvSerializerContext(m_stream, m_status, m_flags);
-    auto result = deserialize(ctxt, tag);
-    m_stream->pop_context();
+    auto result = capture_status(deserialize(ctxt, tag));
+    if (m_status->is_ok() || status().code() == CsvGlyph::scan_only_code) {
+        m_stream->pop_context(type);
+    }
     return result;
 }
 
 template <class T>
 IOResult<boost::optional<T>> CsvSerializerObject::expect_optional(const std::string& type, Tag<T> tag)
 {
+    if (m_stream->has_flag(IOF_CSV_ScanOnly)) {
+        // read and error out, to prevent calling constructors etc.
+        mio::unused(m_stream->read(type));
+        return failure(CsvGlyph::scan_only_code);
+    }
     if (status().is_error()) {
         return failure(*m_status);
     }
     BOOST_OUTCOME_TRY(auto&& read_result, capture_status(m_stream->read(type)));
-    auto optional = std::make_shared<CsvStreamStringReader>(read_result);
+    auto optional = std::make_shared<CsvStreamStringReader>(read_result, m_flags);
     auto ctxt     = CsvSerializerContext(optional, m_status, m_flags);
     auto obj      = ctxt.expect_object("Optional");
     BOOST_OUTCOME_TRY(auto&& exists, capture_status(obj.expect_element("Exists", Tag<bool>{})));
+    boost::optional<T> value{};
     if (exists) {
-        BOOST_OUTCOME_TRY(auto&& value, capture_status(obj.expect_element("Value", tag)));
-        return success(value);
+        BOOST_OUTCOME_TRY(value, capture_status(obj.expect_element("Value", tag)));
     }
-    return success(boost::optional<T>{});
+    return success(value);
 }
 
 template <class T>
 IOResult<std::vector<T>> CsvSerializerObject::expect_list(const std::string& type, Tag<T> tag)
 {
+    if (m_stream->has_flag(IOF_CSV_ScanOnly)) {
+        // read and error out, to prevent calling constructors etc.
+        mio::unused(m_stream->read(type));
+        return failure(CsvGlyph::scan_only_code);
+    }
     if (status().is_error()) {
         return failure(*m_status);
     }
     BOOST_OUTCOME_TRY(auto&& read_result, capture_status(m_stream->read(type)));
-    auto list = std::make_shared<CsvStreamStringReader>(read_result);
+    auto list = std::make_shared<CsvStreamStringReader>(read_result, m_flags);
     auto ctxt = CsvSerializerContext(list, m_status, m_flags);
     auto obj  = ctxt.expect_object("List");
 
@@ -723,7 +856,7 @@ template <class T>
 IOResult<void> serialize_csv(std::ostream& csv_output, const T& t, int flags = 0)
 {
 
-    CsvSerializerContext ctxt(std::make_shared<mio::CsvStreamWriter>(csv_output), std::make_shared<mio::IOStatus>(),
+    CsvSerializerContext ctxt(std::make_shared<CsvStreamWriter>(csv_output, flags), std::make_shared<IOStatus>(),
                               flags);
     serialize(ctxt, t);
     if (ctxt.status().is_ok()) {
@@ -735,8 +868,21 @@ IOResult<void> serialize_csv(std::ostream& csv_output, const T& t, int flags = 0
 template <class T>
 IOResult<T> deserialize_csv(std::istream& csv_input, Tag<T> tag, int flags = 0)
 {
-    CsvSerializerContext ctxt(std::make_shared<mio::CsvStreamReader>(csv_input), std::make_shared<mio::IOStatus>(),
+    const auto scan_flags = flags | IOF_CSV_ScanOnly;
+    auto scanner          = std::make_shared<CsvHeaderScanner>(scan_flags, ':');
+    CsvSerializerContext scanner_ctxt(scanner, std::make_shared<IOStatus>(), scan_flags);
+    auto scan_result = deserialize(scanner_ctxt, tag);
+    // FIXME: test this. the scanner is kind of a hack
+    if (scan_result || scan_result.error().code() != CsvGlyph::scan_only_code) {
+        return failure(scan_result.error().code(), "Scanning the header failed. This should never happen. (message=\"" +
+                                                       scan_result.error().message() + "\")");
+    }
+    auto header = std::move(*scanner).get_header();
+    CsvSerializerContext ctxt(std::make_shared<CsvStreamReader>(csv_input, header, flags), std::make_shared<IOStatus>(),
                               flags);
+    if (flags & IOF_CSV_ScanOnly) {
+        log_error("Do not set IOF_CSV_ScanOnly manually, it will likely not result in useful output!");
+    }
     return deserialize(ctxt, tag);
 }
 
@@ -751,13 +897,22 @@ IOResult<void> write_csv(std::filesystem::path path, const T& t, int flags = 0)
 }
 
 template <class T>
-IOResult<T> read_csv(std::filesystem::path path, Tag<T> tag, int flags = 0)
+IOResult<T> read_csv(std::filesystem::path path, unsigned skip_rows, Tag<T> tag, int flags = 0)
 {
     std::ifstream ifile(path);
     if (!ifile.is_open()) {
         return failure(StatusCode::FileNotFound, "Failed to open file " + path.generic_string());
     }
+    for (unsigned i = 0; i < skip_rows; i++) {
+        ifile.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    }
     return deserialize_csv(ifile, tag, flags);
+}
+
+template <class T>
+IOResult<T> read_csv(std::filesystem::path path, Tag<T> tag, int flags = 0)
+{
+    return read_csv(path, 0, tag, flags);
 }
 
 } // namespace mio

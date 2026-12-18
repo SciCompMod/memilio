@@ -82,9 +82,9 @@ PersonId Model::add_person(Person&& person)
 void Model::evolve(TimePoint t, TimeSpan dt)
 {
     begin_step(t, dt);
-    log_info("ABM Model interaction.");
+    log_debug("ABM Model interaction.");
     interaction(t, dt);
-    log_info("ABM Model mobility.");
+    log_debug("ABM Model mobility.");
     perform_mobility(t, dt);
 }
 
