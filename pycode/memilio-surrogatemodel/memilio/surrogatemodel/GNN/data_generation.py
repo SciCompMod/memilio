@@ -40,8 +40,7 @@ import memilio.simulation as mio
 import memilio.simulation.osecir as osecir
 from memilio.simulation import AgeGroup, set_log_level, Damping
 from memilio.simulation.osecir import (
-    Index_InfectionState, InfectionState, GraphParameterStudy,
-    interpolate_simulation_result)
+    Index_InfectionState, InfectionState, interpolate_simulation_result)
 
 from memilio.surrogatemodel.GNN.GNN_utils import (
     scale_data,
@@ -393,16 +392,20 @@ def run_secir_groups_simulation(
         # Update graph with initialized populations
         graph.get_node(node_idx).property.populations = model.populations
 
-    # Run simulation and measure runtime
-    study = GraphParameterStudy(graph, 0, days, 0.5, 1)
+    # No GraphParameterStudy: its draw_sample() drops add_damping() dampings
+    sim_graph = osecir.MobilityGraph()
+    for n in (graph.get_node(i) for i in range(graph.num_nodes)):
+        sim_graph.add_node(n.id, n.property, 0.0, 0.5)
+    for e in (graph.get_edge(i) for i in range(graph.num_edges)):
+        sim_graph.add_edge(e.start_node_idx, e.end_node_idx, e.property)
+    sim = osecir.MobilitySimulation(sim_graph, t0=0.0, dt=0.5)
 
     start_time = time.perf_counter()
-    study_results = study.run()
+    sim.advance(days)
     runtime = time.perf_counter() - start_time
 
     # Interpolate results to daily values
-    graph_run = study_results[0]
-    results = interpolate_simulation_result(graph_run)
+    results = interpolate_simulation_result(sim.graph)
 
     # Remove confirmed compartments (not used in GNN)
     for result_idx in range(len(results)):
