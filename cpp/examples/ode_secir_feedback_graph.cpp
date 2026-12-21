@@ -20,6 +20,7 @@
 #include "memilio/data/analyze_result.h"
 #include "ode_secir/model.h"
 #include "memilio/compartments/feedback_simulation.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/mobility/metapopulation_mobility_instant.h"
 #include "memilio/mobility/graph_simulation.h"
 #include "memilio/utils/logging.h"
@@ -120,8 +121,14 @@ create_graph(int num_nodes, int total_population, ScalarType cont_freq)
         auto icu_index = std::vector<size_t>{
             model.populations.get_flat_index({mio::AgeGroup(0), mio::osecir::InfectionState::InfectedCritical})};
 
+        // Solve with the stage-aligned Runge-Kutta scheme
+        mio::Simulation<ScalarType, mio::osecir::Model<ScalarType>> simulation(model);
+        auto core = std::make_unique<mio::RKIntegratorCore<ScalarType>>();
+        core->set_stage_recording(true);
+        simulation.set_integrator_core(std::move(core));
+
         // Create feedback simulation
-        auto feedback_sim = FeedbackSim(mio::Simulation<ScalarType, mio::osecir::Model<ScalarType>>(model), icu_index);
+        auto feedback_sim = FeedbackSim(std::move(simulation), icu_index);
         initialize_feedback(feedback_sim);
 
         // Node-ID-Logic: 1001-1005, 2001-2005, ...

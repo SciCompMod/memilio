@@ -97,29 +97,42 @@ void bind_GraphOdeParameterStudy(py::module_& m, std::string const& name)
     using ParametersT = mio::Graph<typename Sim::Model, mio::MobilityParameters<double>>;
     using StudyT      = mio::ParameterStudy<ParametersT, double>;
 
-    const auto create_simulation = [](const ParametersT& g, double t0, double dt, size_t) {
-        auto copy = g;
-        return mio::make_sampled_graph_simulation<double, Sim>(draw_sample(copy), t0, dt, dt);
+    // integrator is optional, if given, each node of the graph simulation integrates with a copy of it
+    const auto create_simulation = [](const mio::OdeIntegratorCore<double>* integrator) {
+        return [integrator](const ParametersT& g, double t0, double dt, size_t) {
+            auto copy = g;
+            auto sim  = mio::make_sampled_graph_simulation<double, Sim>(draw_sample(copy), t0, dt, dt);
+            if (integrator) {
+                for (auto& node : sim.get_graph().nodes()) {
+                    node.property.get_simulation().set_integrator_core(integrator->clone());
+                }
+            }
+            return sim;
+        };
     };
 
     bind_ParameterStudy<ParametersT, double, double>(m, name)
         .def(
             "run",
-            [&create_simulation](StudyT& self, std::function<void(GraphT, size_t)> handle_result) {
-                self.run_serial(create_simulation, [&handle_result](auto&& g, auto&& run_idx) {
+            [create_simulation](StudyT& self, std::function<void(GraphT, size_t)> handle_result,
+                                const mio::OdeIntegratorCore<double>* integrator) {
+                self.run_serial(create_simulation(integrator), [&handle_result](auto&& g, auto&& run_idx) {
                     handle_result(std::move(g.get_graph()), run_idx);
                 });
             },
-            "Repeatedly run a graph simulation, handling its result in the provided function.",
-            py::arg("handle_result_func"))
+            "Repeatedly run a graph simulation, handling its result in the provided function. If an integrator is "
+            "given, each node uses a copy of it.",
+            py::arg("handle_result_func"), py::arg("integrator") = py::none())
         .def(
             "run",
-            [&create_simulation](StudyT& self) { //default argument doesn't seem to work with functions
-                return self.run_serial(create_simulation, [](SimulationT&& result, size_t) {
+            [create_simulation](StudyT& self, const mio::OdeIntegratorCore<double>* integrator) {
+                return self.run_serial(create_simulation(integrator), [](SimulationT&& result, size_t) {
                     return std::move(result.get_graph());
                 });
             },
-            "Repeatedly run a graph simulation, returning all result graphs in a vector.")
+            "Repeatedly run a graph simulation, returning all result graphs in a vector. If an integrator is given, "
+            "each node uses a copy of it.",
+            py::arg("integrator") = py::none())
         .doc() = "Run a graph simulation multiple times, drawing new parameters each run.";
 }
 

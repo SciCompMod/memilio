@@ -130,7 +130,11 @@ def run_mobility_parameter_study():
     t0 = 0
     tmax = 50
     study = osecir.GraphParameterStudy(graph, t0, tmax, dt=1.0, num_runs=3)
-    study.run(handle_result)
+
+    # Run the study with the stage-aligned Runge-Kutta scheme
+    integrator = mio.RKIntegratorCore()
+    integrator.set_stage_recording(True)
+    study.run(handle_result, integrator)
 
 
 if __name__ == "__main__":

@@ -313,14 +313,14 @@ public:
 
             // apply feedback and advance simulation for each node
             for (auto& node : m_graph.nodes()) {
-                node.property.get_simulation().advance(m_t + dt_eff, m_dt);
+                node.property.advance(m_t, dt_eff, m_dt);
             }
 
-            // apply mobility between nodes
+            // apply mobility between nodes at the end of the time step, as in GraphSimulation
             for (auto& edge : m_graph.edges()) {
                 auto& node_from = m_graph.nodes()[edge.start_node_idx];
                 auto& node_to   = m_graph.nodes()[edge.end_node_idx];
-                edge.property.apply_mobility(m_t, m_dt, node_from.property, node_to.property);
+                edge.property.apply_mobility(m_t + dt_eff, dt_eff, node_from.property, node_to.property);
             }
 
             // update ICU occupancy for each node

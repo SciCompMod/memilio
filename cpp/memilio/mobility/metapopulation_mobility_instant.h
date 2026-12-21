@@ -23,15 +23,41 @@
 #include "memilio/compartments/simulation.h"
 #include "memilio/epidemiology/contact_matrix.h"
 #include "memilio/epidemiology/dynamic_npis.h"
+#include "memilio/math/runge_kutta.h"
 #include "memilio/math/eigen.h"
 #include "memilio/math/euler.h"
 #include "memilio/math/eigen_util.h"
+#include "memilio/math/floating_point.h"
 #include "memilio/mobility/graph_simulation.h"
 #include "memilio/utils/compiler_diagnostics.h"
+#include "memilio/utils/logging.h"
 #include "memilio/utils/time_series.h"
+
+#include <utility>
+#include <vector>
 
 namespace mio
 {
+
+/**
+ * @brief Check whether a simulation can access the stages of the integration steps, which are required for the
+ * stage-aligned Runge-Kutta scheme to compute the updated mobile populations (based on
+ * https://doi.org/10.1016/j.matcom.2026.08.029).
+ *
+ * The idea is that the recorded stage values (obtained from integrating the total population) are reused when
+ * computing the transition rates of the mobile populations. Therefore, the integrator needs to be accessible to check
+ * whether the stages are recorded. A FlowSimulation integrates the accumulated flows, so its stage values are converted
+ * to the population of the node first.
+ * @tparam Sim A type that may or may not be a compartmental model simulation.
+ * @tparam FP A floating point type, e.g., double.
+ */
+template <class Sim, typename FP>
+concept SupportsStageAlignedMobility = requires(Sim& sim, const Sim& const_sim) {
+    requires IsCompartmentalModel<typename Sim::Model, FP>;
+    { sim.get_integrator_core() } -> std::convertible_to<OdeIntegratorCore<FP>&>;
+    { const_sim.get_integrator_core() } -> std::convertible_to<const OdeIntegratorCore<FP>&>;
+    { sim.get_model() } -> std::convertible_to<const typename Sim::Model&>;
+};
 
 /**
  * represents the simulation in one node of the graph.
@@ -88,16 +114,233 @@ public:
         return m_t0;
     }
 
-    void advance(FP t, FP dt)
+    /**
+     * @brief Advance the simulation of this node from t to t + dt.
+     * If the integrator records the stages, its stage history is reset, so that it contains only the steps
+     * from t to t + dt.
+     * @param[in] t Current time.
+     * @param[in] dt Time step to advance.
+     * @param[in] args Further arguments for the advance function of the simulation, e.g., the feedback time step of a
+     * FeedbackSimulation.
+     */
+    template <class... Args>
+    void advance(FP t, FP dt, Args&&... args)
     {
-        m_simulation.advance(t + dt);
-        m_last_state = m_simulation.get_result().get_last_value();
+        if constexpr (SupportsStageAlignedMobility<Sim, FP>) {
+            if (has_stage_history()) {
+                get_runge_kutta_core().reset_stage_history();
+            }
+        }
+        m_simulation.advance(t + dt, std::forward<Args>(args)...);
+        // the cached transition rates are from the previous stages. They are recomputed when required.
+        m_stage_rates_computed = false;
+        m_last_state           = m_simulation.get_result().get_last_value();
+    }
+
+    /// @brief Checks if the simulation integrates with an RKIntegratorCore that is recording the stages.
+    bool has_stage_history() const
+    {
+        if constexpr (SupportsStageAlignedMobility<Sim, FP>) {
+            auto rk_core = dynamic_cast<const RKIntegratorCore<FP>*>(&m_simulation.get_integrator_core());
+            return rk_core && rk_core->is_recording_stages();
+        }
+        else {
+            return false;
+        }
+    }
+
+    /**
+     * @brief Stages of the integration steps made in the last advance.
+     */
+    const RungeKuttaStageHistory<FP>& get_stage_history() const requires SupportsStageAlignedMobility<Sim, FP>
+    {
+        assert(has_stage_history());
+        return get_runge_kutta_core().get_stage_history();
+    }
+
+    /**
+     * @brief Advance a mobile population that is located in this node with the stage-aligned Runge-Kutta scheme.
+     *
+     * For flow models, the transition rates of each stage are computed once and reused for all mobile populations.
+     * This requires that every flow has the structure: rate x source compartment, where the rate only depends on
+     * the total population of the node (e.g., the force of infection).
+     *
+     * @param[in, out] mobile_population Mobile population at t_begin as input, at t_end as output.
+     * @param[in] t_begin Time at which the mobile population arrived in this node.
+     * @param[in] t_end Time at which the mobile population leaves this node.
+     * @return True if the mobile population was advanced. False if the stages are not available.
+     * Then the mobile population is not changed.
+     */
+    bool advance_mobile_population(Eigen::Ref<Eigen::VectorX<FP>> mobile_population, FP t_begin, FP t_end)
+    {
+        if constexpr (!SupportsStageAlignedMobility<Sim, FP>) {
+            mio::unused(mobile_population, t_begin, t_end);
+            return false;
+        }
+        else {
+            if (!has_stage_history() || get_stage_history().empty()) {
+                return false;
+            }
+            const auto& history    = get_stage_history();
+            const size_t num_steps = history.get_num_steps();
+            const FP t_last        = history.get_time(num_steps - 1) + history.get_step_size(num_steps - 1);
+            if (!floating_point_equal<FP>(history.get_time(0), t_begin, 1e-10) ||
+                !floating_point_equal<FP>(t_last, t_end, 1e-10)) {
+                return false;
+            }
+
+            const auto& tableau          = history.get_tableau();
+            const Eigen::Index num_stages = tableau.get_num_stages();
+            const auto& model             = m_simulation.get_model();
+            const bool use_rates          = compute_stage_rates(history);
+
+            m_mobile_stage_derivatives.resize(mobile_population.size(), num_stages);
+            for (size_t n = 0; n < num_steps; ++n) {
+                const FP h          = history.get_step_size(n);
+                m_mobile_step_start = mobile_population;
+                for (Eigen::Index s = 0; s < num_stages; ++s) {
+                    m_mobile_stage_value = m_mobile_step_start;
+                    for (Eigen::Index r = 0; r < s; ++r) {
+                        if (tableau.matrix(s, r) != FP(0)) {
+                            m_mobile_stage_value += (h * tableau.matrix(s, r)) * m_mobile_stage_derivatives.col(r);
+                        }
+                    }
+                    if (use_rates) {
+                        apply_stage_rates(m_stage_rates[n].col(s), m_mobile_stage_value,
+                                          m_mobile_stage_derivatives.col(s));
+                    }
+                    else {
+                        model.eval_right_hand_side(get_stage_population(history, n, s), m_mobile_stage_value,
+                                                   history.get_stage_time(n, s), m_mobile_stage_derivatives.col(s));
+                    }
+                }
+                for (Eigen::Index s = 0; s < num_stages; ++s) {
+                    if (tableau.weights[s] != FP(0)) {
+                        mobile_population += (h * tableau.weights[s]) * m_mobile_stage_derivatives.col(s);
+                    }
+                }
+            }
+            return true;
+        }
     }
 
 private:
+    /// @brief Whether the simulation integrates the accumulated flows instead of the compartments
+    static constexpr bool integrates_flows = requires(Sim& sim) { sim.get_flows(); };
+
+    /**
+     * @brief Total population of the node in a recorded stage.
+     * The stage values of a FlowSimulation are accumulated flows. As in FlowSimulation, they are converted to the
+     * population using the result and the flows at the beginning of the last call to advance.
+     * @param[in] history The stage history of the last call to advance.
+     * @param[in] step Index of the step.
+     * @param[in] stage Index of the stage.
+     */
+    Eigen::Ref<const Eigen::VectorX<FP>> get_stage_population(const RungeKuttaStageHistory<FP>& history, size_t step,
+                                                              Eigen::Index stage)
+    {
+        if constexpr (integrates_flows) {
+            const auto& result = m_simulation.get_result();
+            const auto first   = result.get_num_time_points() - 1 - static_cast<Eigen::Index>(history.get_num_steps());
+            // each step of the integrator adds one time point to the result
+            assert(first >= 0 && floating_point_equal<FP>(result.get_time(first), history.get_time(0), 1e-10));
+            m_flow_delta      = history.get_stage_values(step).col(stage) - m_simulation.get_flows().get_value(first);
+            m_stage_population.resize(result.get_num_elements());
+            m_simulation.get_model().get_derivatives(m_flow_delta, m_stage_population);
+            m_stage_population += result.get_value(first);
+            return m_stage_population;
+        }
+        else {
+            return history.get_stage_values(step).col(stage);
+        }
+    }
+
+    /**
+     * @brief The integrator core of the simulation. Requires that it is an RKIntegratorCore.
+     * @{
+     */
+    RKIntegratorCore<FP>& get_runge_kutta_core() requires SupportsStageAlignedMobility<Sim, FP>
+    {
+        return dynamic_cast<RKIntegratorCore<FP>&>(m_simulation.get_integrator_core());
+    }
+    const RKIntegratorCore<FP>& get_runge_kutta_core() const requires SupportsStageAlignedMobility<Sim, FP>
+    {
+        return dynamic_cast<const RKIntegratorCore<FP>&>(m_simulation.get_integrator_core());
+    }
+    /** @} */
+
+    /**
+     * @brief Compute the per-capita transition rates for each flow in all recorded stages.
+     * @param[in] history The stage history of the last call to advance.
+     * @return True if the rates are available in m_stage_rates.
+     */
+    bool compute_stage_rates(const RungeKuttaStageHistory<FP>& history)
+    {
+        using Model = typename Sim::Model;
+        if constexpr (requires(const Model& m) { m.get_flow_source_target_indices(); }) {
+            if (m_stage_rates_computed) {
+                return true;
+            }
+            const auto& model             = m_simulation.get_model();
+            const size_t num_steps        = history.get_num_steps();
+            const Eigen::Index num_stages = history.get_tableau().get_num_stages();
+            if (m_flow_indices.empty()) {
+                for (const auto& [source, target] : model.get_flow_source_target_indices()) {
+                    m_flow_indices.emplace_back(static_cast<Eigen::Index>(source), static_cast<Eigen::Index>(target));
+                }
+                m_ones = Eigen::VectorX<FP>::Ones(m_simulation.get_result().get_num_elements());
+            }
+            const auto num_flows = static_cast<Eigen::Index>(m_flow_indices.size());
+
+            if (m_stage_rates.size() < num_steps) {
+                m_stage_rates.resize(num_steps);
+            }
+            for (size_t n = 0; n < num_steps; ++n) {
+                auto& rates = m_stage_rates[n];
+                rates.setZero(num_flows, num_stages);
+                for (Eigen::Index s = 0; s < num_stages; ++s) {
+                    model.get_flows(get_stage_population(history, n, s), m_ones, history.get_stage_time(n, s),
+                                    rates.col(s));
+                }
+            }
+            m_stage_rates_computed = true;
+            return true;
+        }
+        else {
+            return false;
+        }
+    }
+
+    /**
+     * @brief Compute the derivative of a (sub)population from per-capita transition rates.
+     * @param[in] rates Per-capita transition rate of each flow.
+     * @param[in] y The (sub)population.
+     * @param[out] dydt The derivative of y.
+     */
+    void apply_stage_rates(Eigen::Ref<const Eigen::VectorX<FP>> rates, Eigen::Ref<const Eigen::VectorX<FP>> y,
+                           Eigen::Ref<Eigen::VectorX<FP>> dydt) const
+    {
+        dydt.setZero();
+        for (size_t i = 0; i < m_flow_indices.size(); ++i) {
+            const auto [source, target] = m_flow_indices[i];
+            const FP flow               = rates[static_cast<Eigen::Index>(i)] * y[source];
+            dydt[source] -= flow;
+            dydt[target] += flow;
+        }
+    }
+
     Sim m_simulation;
     Eigen::VectorX<FP> m_last_state;
     FP m_t0;
+    std::vector<Eigen::MatrixX<FP>> m_stage_rates; ///< Per-capita rates per flow (rows) and stage (cols) of each step.
+    bool m_stage_rates_computed = false; ///< Whether m_stage_rates belongs to the last call to advance.
+    std::vector<std::pair<Eigen::Index, Eigen::Index>> m_flow_indices; ///< Source and target compartment per flow.
+    Eigen::VectorX<FP> m_ones; ///< Population with one individual per compartment, used to compute rates.
+    Eigen::MatrixX<FP> m_mobile_stage_derivatives; ///< Workspace for the stage derivatives of a mobile population.
+    Eigen::VectorX<FP> m_mobile_stage_value; ///< Workspace for a stage value of a mobile population.
+    Eigen::VectorX<FP> m_mobile_step_start; ///< Workspace for the value of a mobile population at a step start.
+    Eigen::VectorX<FP> m_flow_delta; ///< Workspace for the flows of a stage relative to t_begin (FlowSimulation).
+    Eigen::VectorX<FP> m_stage_population; ///< Workspace for the population of a stage (FlowSimulation).
 };
 
 /**
@@ -391,6 +634,8 @@ public:
      * Mobility is based on coefficients.
      * The mobile population is added to the current state of node_to, subtracted from node_from.
      * On return, the mobile population (adjusted for infections) is subtracted from node_to, added to node_from.
+     * If node_to integrates with an RKIntegratorCore that records stages, the mobile population is advanced with the
+     * stage-aligned Runge-Kutta scheme. Otherwise, the change is approximated by one auxiliary explicit Euler step.
      * @param t current time
      * @param dt last time step (fixed to 0.5 for mobility model)
      * @param node_from node that people changed from, return to
@@ -568,14 +813,16 @@ void mio::MobilityEdge<FP>::apply_mobility(FP t, FP dt, SimulationNode<FP, Sim>&
     //returns
     for (Eigen::Index i = m_return_times.get_num_time_points() - 1; i >= 0; --i) {
         if (m_return_times.get_time(i) <= t) {
-            auto v0 = find_value_reverse<FP>(node_to.get_result(), m_mobile_population.get_time(i), 1e-10, 1e-10);
-            assert(v0 != node_to.get_result().rend() && "unexpected error.");
-            calculate_mobility_returns<FP>(m_mobile_population[i], node_to.get_simulation(), *v0,
-                                           m_mobile_population.get_time(i), dt);
+            const FP t_departure = m_mobile_population.get_time(i);
+            // use the stage-aligned scheme if node_to records its stages, otherwise one auxiliary explicit Euler step
+            if (!node_to.advance_mobile_population(m_mobile_population[i], t_departure, t)) {
+                auto v0 = find_value_reverse<FP>(node_to.get_result(), t_departure, 1e-10, 1e-10);
+                assert(v0 != node_to.get_result().rend() && "unexpected error.");
+                calculate_mobility_returns<FP>(m_mobile_population[i], node_to.get_simulation(), *v0, t_departure, dt);
+            }
 
-            //the lower-order return calculation may in rare cases produce negative compartments,
-            //especially at the beginning of the simulation.
-            //fix by subtracting the supernumerous returns from the biggest compartment of the age group.
+            // fix rare negative compartments (mainly from the auxiliary Euler step) using the largest compartment
+            // of the age group
             Eigen::VectorX<FP> remaining_after_return =
                 (node_to.get_result().get_last_value() - m_mobile_population[i]).eval();
             for (Eigen::Index j = 0; j < node_to.get_result().get_last_value().size(); ++j) {
@@ -647,7 +894,9 @@ void apply_mobility(FP t, FP dt, MobilityEdge<FP>& mobilityEdge, SimulationNode<
  * @brief Create a mobility-based simulation.
  * After every second time step, for each edge a portion of the population corresponding to the coefficients of the edge
  * changes from one node to the other. In the next timestep, the mobile population returns to their "home" node.
- * Returns are adjusted based on the development in the target node.
+ * Returns are adjusted based on the development in the target node. If the node simulations integrate with an
+ * RKIntegratorCore that records stages, the returning population is computed with the stage-aligned Runge-Kutta scheme,
+ * otherwise it is approximated by one auxiliary explicit Euler step.
  * @param t0 start time of the simulation
  * @param dt time step between mobility
  * @param graph set up for mobility-based simulation

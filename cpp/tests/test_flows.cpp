@@ -249,3 +249,28 @@ TEST(TestFlows, GetFlowIndex)
     auto idx4 = m.get_flat_flow_index<I::Susceptible, I::Exposed>({CatA(10), CatB(4), CatC(6)});
     EXPECT_EQ(idx4, 10 * (5 * 7 * 3) + 4 * (7 * 3) + 6 * (3));
 }
+
+TEST(TestFlows, GetFlowSourceTargetIndices)
+{
+    // compartments are the first category, so source and target are not adjacent in the flat population
+    TestModel m({I::Count, CatA(2), CatB(3), CatC(1)});
+    const auto indices = m.get_flow_source_target_indices();
+    ASSERT_EQ(indices.size(), (size_t)m.get_initial_flows().size());
+    for (size_t a = 0; a < 2; ++a) {
+        for (size_t b = 0; b < 3; ++b) {
+            const auto flow = m.get_flat_flow_index<I::Exposed, I::Infected>({CatA(a), CatB(b), CatC(0)});
+            EXPECT_EQ(indices[flow].first, m.populations.get_flat_index({I::Exposed, CatA(a), CatB(b), CatC(0)}));
+            EXPECT_EQ(indices[flow].second, m.populations.get_flat_index({I::Infected, CatA(a), CatB(b), CatC(0)}));
+        }
+    }
+    // each flow moves individuals from its source to its target compartment
+    for (size_t f = 0; f < indices.size(); ++f) {
+        Eigen::VectorXd flows = Eigen::VectorXd::Zero(indices.size());
+        Eigen::VectorXd dydt(m.populations.numel());
+        flows[f] = 1;
+        m.get_derivatives(flows, dydt);
+        EXPECT_EQ(dydt[indices[f].first], -1);
+        EXPECT_EQ(dydt[indices[f].second], 1);
+        EXPECT_EQ(dydt.cwiseAbs().sum(), 2);
+    }
+}

@@ -282,6 +282,30 @@ public:
     }
 
     /**
+     * @brief Returns the integrator core of the simulation, e.g., to record the stages for the stage-aligned
+     * computation of mobile populations in graph simulations.
+     * @{
+     */
+    auto& get_integrator_core()
+    {
+        return m_simulation.get_integrator_core();
+    }
+    const auto& get_integrator_core() const
+    {
+        return m_simulation.get_integrator_core();
+    }
+    /** @} */
+
+    /**
+     * @brief Returns the flows of the simulation, if it is a FlowSimulation.
+     */
+    auto& get_flows()
+        requires requires(Sim& sim) { sim.get_flows(); }
+    {
+        return m_simulation.get_flows();
+    }
+
+    /**
      * @brief Returns the perceived risk time series.
      */
     auto& get_perceived_risk() const
