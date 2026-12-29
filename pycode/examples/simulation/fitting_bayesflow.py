@@ -18,6 +18,7 @@
 # limitations under the License.
 #############################################################################
 
+import json
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -32,12 +33,17 @@ os.environ["KERAS_BACKEND"] = "tensorflow"
 
 
 name = "fitting_abm"
+# Model, results and plots of the fit to 7-day values. Different from the files of earlier fits to daily values,
+# which must not be mixed with it. The simulated training and validation data are stored as daily values of the
+# model population under the old names, so existing ones can be used.
+fit_name = f"{name}_weekly"
 
 data_dir = "data/Germany/Halle"
 
 inference_params = ['viral_shedding_rate', 'dark_figure',
                     'testing_probability_symptomatic', 'ratio_symptomatic_to_asymptomatic']
 summary_vars = ['deaths', 'admissions', 'icu', 'reported']
+WINDOW = 7  # days
 
 bounds = {
     'viral_shedding_rate': (1.4, 2.0),
@@ -84,6 +90,39 @@ colors = {"Blue": "#155489",
           "Light grey": "#F1F1F1"}
 
 
+def population_scale():
+    """Population of Halle over the number of agents, the factor from model output to observed numbers."""
+    with open(f"{data_dir}/halle_observed_meta.json") as f:
+        halle_population = json.load(f)["halle_population"]
+    with open(f"{data_dir}/halle_population_data.csv") as f:
+        num_agents = sum(1 for line in f if line.strip()) - 1  # without header
+    return halle_population / num_agents
+
+
+def to_weekly(data, scale=1.0):
+    """Turn daily values into the values that are fitted.
+
+    Deaths (cumulative since the start), admissions and reported cases become sums over the last 7 days, the ICU
+    occupancy becomes the mean over the last 7 days. The first value belongs to day 6, so T days give T - 6 values.
+    7-day values do not depend on the weekday, unlike daily ones with their weekly reporting pattern.
+
+    :param data: Dictionary with an array of shape (samples, days) for every entry of summary_vars. Other entries,
+        such as the parameters, are kept.
+    :param scale: Factor for all summary_vars, population_scale() for model output and 1 for observed data.
+    :returns: New dictionary, data is not changed.
+    """
+    result = dict(data)
+    for key in summary_vars:
+        daily = np.asarray(data[key], dtype=float)
+        if key == 'deaths':
+            daily = np.diff(daily, axis=-1, prepend=0)
+        windows = np.lib.stride_tricks.sliding_window_view(
+            daily, WINDOW, axis=-1)
+        result[key] = scale * (windows.mean(axis=-1)
+                               if key == 'icu' else windows.sum(axis=-1))
+    return result
+
+
 def plot_results(results, validation_data, synthetic=False):
     synthetic = "_synthetic" if synthetic else ""
     fig, ax = plt.subplots(1, len(summary_vars), figsize=(12, 6))
@@ -94,23 +133,23 @@ def plot_results(results, validation_data, synthetic=False):
         qs_90 = np.quantile(results[key], q=[0.05, 0.95], axis=0)
         qs_95 = np.quantile(results[key], q=[0.025, 0.975], axis=0)
 
-        num_days = results[key].shape[1]
-        ax[i].plot(np.arange(num_days), np.median(
+        days = np.arange(results[key].shape[1]) + WINDOW - 1
+        ax[i].plot(days, np.median(
             results[key], axis=0), color=colors["Blue"], label='Simulated median')
-        ax[i].fill_between(np.arange(num_days), qs_80[0], qs_80[1], alpha=0.5,
+        ax[i].fill_between(days, qs_80[0], qs_80[1], alpha=0.5,
                            color=colors["Blue"], label="80% CI")
-        ax[i].fill_between(np.arange(num_days), qs_90[0], qs_90[1], alpha=0.3,
+        ax[i].fill_between(days, qs_90[0], qs_90[1], alpha=0.3,
                            color=colors["Blue"], label="90% CI")
-        ax[i].fill_between(np.arange(num_days), qs_95[0], qs_95[1], alpha=0.1,
+        ax[i].fill_between(days, qs_95[0], qs_95[1], alpha=0.1,
                            color=colors["Blue"], label="95% CI")
-        ax[i].plot(np.arange(num_days),
+        ax[i].plot(days,
                    validation_data[key][0], color=colors["Red"], label='True data')
-        ax[i].set_title(key)
+        ax[i].set_title(f"{key}, 7-day {'mean' if key == 'icu' else 'sum'}")
     ax[1].set_xlabel("time [days]")
     ax[0].set_ylabel("number of people")
     ax[0].legend(loc="upper left")
     fig.tight_layout()
-    fig.savefig(f"{name}/predictions{synthetic}.png", dpi=dpi)
+    fig.savefig(f"{name}/predictions_{fit_name}{synthetic}.png", dpi=dpi)
     plt.close()
 
 
@@ -146,6 +185,7 @@ def prior():
 
 
 def load_real_data():
+    """Observed daily values for Halle, see prepare_observed_data.py."""
     df = pd.read_csv(f"{data_dir}/halle_observed.csv")
     return {key: df[key].to_numpy()[np.newaxis, :] for key in summary_vars}
 
@@ -239,6 +279,10 @@ def run_training(num_training_files=20, num_epochs=200):
     # validation data
     validation_data = load_pickle(val_path)
 
+    scale = population_scale()
+    trainings_data = to_weekly(trainings_data, scale)
+    validation_data = to_weekly(validation_data, scale)
+
     # check data
     workflow = get_workflow()
     print("summary_variables shape:", workflow.adapter(
@@ -251,34 +295,37 @@ def run_training(num_training_files=20, num_epochs=200):
     )
 
     workflow.estimator.save(
-        filepath=os.path.join(f"{name}/model_{name}.keras")
+        filepath=os.path.join(f"{name}/model_{fit_name}.keras")
     )
 
     plots = workflow.plot_default_diagnostics(
         test_data=validation_data, calibration_ecdf_kwargs={
             'difference': True, 'stacked': True}
     )
-    plots['losses'].savefig(f'{name}/losses_{name}.png')
-    plots['recovery'].savefig(f'{name}/recovery_{name}.png')
-    plots['calibration_ecdf'].savefig(f'{name}/calibration_ecdf_{name}.png')
+    plots['losses'].savefig(f'{name}/losses_{fit_name}.png')
+    plots['recovery'].savefig(f'{name}/recovery_{fit_name}.png')
+    plots['calibration_ecdf'].savefig(
+        f'{name}/calibration_ecdf_{fit_name}.png')
 
 
 def run_inference(num_samples=1000, on_synthetic_data=False, n_jobs=None):
     val_path = f"{name}/validation_data_{name}.pickle"
     synthetic = "_synthetic" if on_synthetic_data else ""
 
-    validation_data = load_pickle(val_path)
+    scale = population_scale()
     if on_synthetic_data:
-        real_data_dict = {key: validation_data[key][0:1]
-                          for key in summary_vars}
+        validation_data = load_pickle(val_path)
+        real_data_dict = to_weekly({key: validation_data[key][0:1]
+                                    for key in summary_vars}, scale)
     else:
-        real_data_dict = load_real_data()
+        real_data_dict = to_weekly(load_real_data())
 
     workflow = get_workflow()
-    workflow.load_estimator(path=os.path.join(f"{name}/model_{name}.keras"))
+    workflow.load_estimator(path=os.path.join(
+        f"{name}/model_{fit_name}.keras"))
 
-    if os.path.exists(f'{name}/results_{name}{synthetic}.pickle'):
-        results = load_pickle(f'{name}/results_{name}{synthetic}.pickle')
+    if os.path.exists(f'{name}/results_{fit_name}{synthetic}.pickle'):
+        results = load_pickle(f'{name}/results_{fit_name}{synthetic}.pickle')
         print("loaded results from file")
     else:
         samples = workflow.sample(
@@ -296,10 +343,12 @@ def run_inference(num_samples=1000, on_synthetic_data=False, n_jobs=None):
             delayed(_run_single_abm)(params) for params in param_list)
         results = stack_results(results)       # (S, T)
 
-        with open(f'{name}/results_{name}{synthetic}.pickle', 'wb') as f:
+        with open(f'{name}/results_{fit_name}{synthetic}.pickle', 'wb') as f:
             pickle.dump(results, f, pickle.HIGHEST_PROTOCOL)
 
-    plot_results(results, real_data_dict, synthetic=on_synthetic_data)
+    # the stored results are daily values of the model population
+    plot_results(to_weekly(results, scale), real_data_dict,
+                 synthetic=on_synthetic_data)
 
 
 if __name__ == "__main__":

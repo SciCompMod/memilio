@@ -14,12 +14,20 @@ days, values = halle_abm.run_once(person_file, contact_dir, history_file, theta,
 `ratio_symptomatic_to_asymptomatic` (>= 1). The values are for the model population (286,022 agents, which
 include persons outside Halle); the fit scales them by the population of Halle over the number of agents.
 
+The fit compares 7-day values: sums of new deaths, admissions and reported cases, and the mean ICU occupancy.
+`fitting_bayesflow.py` applies the scaling and the 7-day windows when it loads the simulated and observed data.
+The simulated training data themselves are stored as daily values of the model population.
+
 Fitting workflow (from the repository root):
 
 1. Download the RKI/DIVI data with memilio-epidata (see the docstring of `prepare_observed_data.py`).
 2. `python3 cpp/simulations/abm_halle_pais/prepare_observed_data.py` writes
    `data/Germany/halle/halle_observed.csv` and `halle_observed_meta.json` for 2022-07-01 + 90 days.
 3. `python3 pycode/examples/simulation/fitting_bayesflow.py`.
+
+`scan.py` runs a Latin hypercube sample of the fitted parameters for one or more variants of the scenario and
+compares the runs with the observed data; `make_test_data.py` writes made-up input files to try it without the
+real ones.
 
 `analyze_population.py` plots the population file to check its plausibility.
 
@@ -28,6 +36,7 @@ Fitting workflow (from the repository root):
 | File | Content |
 | --- | --- |
 | `halle_model.h` / `halle_model.cpp` | `make_model` (builds the model) and `run_once` (builds, simulates, logs the daily outputs) |
+| `halle_run.cpp` | Command line tool for a single run, used by `scan.py` |
 | `prepare_observed_data.py` | Real deaths, admissions, ICU and reported cases for Halle in the model's channels |
 | `analyze_population.py` | Summary and plots of the population file |
 | `pycode/.../bindings/models/abm_pais.cpp` | pybind11 module `_simulation_halle_abm`, compiles `halle_model.cpp` directly |
@@ -84,4 +93,5 @@ The population and cohort files are not in git (`*.csv` is ignored); locally the
   applies it as an increase for severe acute infections. Either the values or the direction is wrong.
 - Transmission at a Location scales with its absolute headcount, so the 15 shops (median about 9000
   agents) and the large events dominate transmission.
-- `run_once` uses a freshly seeded random number generator, so runs are not reproducible from a seed.
+- Through Python, `run_once` uses a freshly seeded random number generator, so runs are not reproducible from a
+  seed. In C++, `ScenarioOptions::seed` sets it.
