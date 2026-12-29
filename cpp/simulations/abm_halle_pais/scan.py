@@ -194,6 +194,16 @@ def main():
     scenarios = dict(parse_scenario(text)
                      for text in args.scenario or ['current'])
 
+    observed = args.observed or os.path.join(args.data, 'halle_observed.csv')
+    needed = [args.binary, args.persons, args.history, args.contacts]
+    if os.path.exists(observed):
+        needed.append(os.path.splitext(observed)[0] + '_meta.json')
+    else:
+        print(f'No observed data at {observed}, the runs are not compared with any.')
+    missing = [path for path in needed if not os.path.exists(path)]
+    if missing:
+        raise SystemExit('Not found: ' + ', '.join(missing))
+
     settings = {'samples': args.samples, 'days': args.days, 'seed': args.seed, 'scenarios': scenarios,
                 'persons': os.path.basename(args.persons)}
     info_path = os.path.join(args.out, 'info.json')
