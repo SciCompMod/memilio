@@ -782,7 +782,8 @@ const std::vector<std::string>& parameter_names()
 
 IOResult<abm::Model> make_model(const std::string& person_file, const std::string& contact_dir,
                                 const std::string& history_file, const std::vector<double>& theta, Date start_date,
-                                abm::TimePoint t0, abm::TimePoint tmax, const RandomNumberGenerator& rng)
+                                abm::TimePoint t0, abm::TimePoint tmax, const RandomNumberGenerator& rng,
+                                const ScenarioOptions& options)
 {
     if (theta.size() != parameter_names().size()) {
         return failure(StatusCode::InvalidValue, "Parameter vector has " + std::to_string(theta.size()) +
@@ -823,6 +824,14 @@ IOResult<abm::Model> make_model(const std::string& person_file, const std::strin
     model.parameters.get<abm::SymptomaticIsolationDelay>() = abm::days(2);
 
     set_fixed_infection_parameters(model.parameters);
+    for (auto age = AgeGroup(0); age < AgeGroup(num_age_groups); ++age) {
+        model.parameters.get<abm::SeverePerInfectedSymptoms>()[{abm::VirusVariant::Wildtype, age}] *=
+            options.severe_factor;
+        if (options.deaths_per_severe) {
+            model.parameters.get<abm::DeathsPerInfectedSevere>()[{abm::VirusVariant::Wildtype, age}] =
+                *options.deaths_per_severe;
+        }
+    }
     set_pais_parameters(model.parameters);
     model.parameters.get<abm::InfectionRateFromViralShed>()[abm::VirusVariant::Wildtype] = viral_shedding_rate;
 
@@ -886,14 +895,21 @@ struct LogChannels : LogAlways {
 
 IOResult<Observable> run_once(const std::string& person_file, const std::string& contact_dir,
                               const std::string& history_file, const std::vector<double>& theta, Date start_date,
-                              int num_days)
+                              int num_days, const ScenarioOptions& options)
 {
-    const auto t0   = abm::TimePoint(0);
+    if (options.start_weekday < 0 || options.start_weekday > 6) {
+        return failure(StatusCode::InvalidValue, "Expected a start weekday from 0 (Monday) to 6 (Sunday).");
+    }
+    const auto t0   = abm::TimePoint(0) + abm::days(options.start_weekday);
     const auto tmax = t0 + abm::days(num_days);
 
     auto rng = RandomNumberGenerator();
+    if (options.seed) {
+        rng.seed({*options.seed, *options.seed + 1, *options.seed + 2, *options.seed + 3, *options.seed + 4,
+                  *options.seed + 5});
+    }
     BOOST_OUTCOME_TRY(auto&& model,
-                      make_model(person_file, contact_dir, history_file, theta, start_date, t0, tmax, rng));
+                      make_model(person_file, contact_dir, history_file, theta, start_date, t0, tmax, rng, options));
     auto sim = abm::Simulation(t0, std::move(model));
 
     History<DataWriterToMemory, LogChannels> history;

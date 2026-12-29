@@ -27,6 +27,8 @@
 #include "memilio/utils/random_number_generator.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -74,6 +76,16 @@ struct Observable {
 const std::vector<std::string>& parameter_names();
 
 /**
+ * @brief Optional changes to the scenario, to compare variants. The defaults leave the scenario as it is.
+ */
+struct ScenarioOptions {
+    int start_weekday = 0; ///< Weekday of the start date in the model, 0 (Monday) to 6. 2022-07-01 is a Friday (4).
+    double severe_factor = 1.0; ///< Factor on SeverePerInfectedSymptoms in all age groups.
+    std::optional<double> deaths_per_severe{}; ///< DeathsPerInfectedSevere in all age groups, default of the ABM if empty.
+    std::optional<uint32_t> seed{}; ///< Seed of the random number generator, random if empty.
+};
+
+/**
  * @brief Build the Halle ABM.
  *
  * Builds the population and its locations from the Halle population file, sets the contact rates, the
@@ -90,10 +102,12 @@ const std::vector<std::string>& parameter_names();
  * @param[in] t0 Start of the simulation.
  * @param[in] tmax End of the simulation, until which the testing strategy is active.
  * @param[in] rng Random number generator used for the whole model.
+ * @param[in] options Optional changes to the scenario. Seed and weekday are used by run_once(), not here.
  */
 IOResult<abm::Model> make_model(const std::string& person_file, const std::string& contact_dir,
                                 const std::string& history_file, const std::vector<double>& theta, Date start_date,
-                                abm::TimePoint t0, abm::TimePoint tmax, const RandomNumberGenerator& rng);
+                                abm::TimePoint t0, abm::TimePoint tmax, const RandomNumberGenerator& rng,
+                                const ScenarioOptions& options = {});
 
 /**
  * @brief Build the model and run it once for @p num_days days.
@@ -101,7 +115,7 @@ IOResult<abm::Model> make_model(const std::string& person_file, const std::strin
  */
 IOResult<Observable> run_once(const std::string& person_file, const std::string& contact_dir,
                               const std::string& history_file, const std::vector<double>& theta, Date start_date,
-                              int num_days);
+                              int num_days, const ScenarioOptions& options = {});
 
 } // namespace halle
 } // namespace mio
