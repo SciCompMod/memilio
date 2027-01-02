@@ -22,14 +22,14 @@ Fitting workflow (from the repository root):
 
 1. Download the RKI/DIVI data with memilio-epidata (see the docstring of `prepare_observed_data.py`).
 2. `python3 cpp/simulations/abm_halle_pais/prepare_observed_data.py` writes
-   `data/Germany/halle/halle_observed.csv` and `halle_observed_meta.json` for 2022-07-01 + 90 days.
+   `data/Germany/Halle/halle_observed.csv` and `halle_observed_meta.json` for 2022-07-01 + 90 days.
 3. `python3 pycode/examples/simulation/fitting_bayesflow.py`.
 
 `scan.py` runs a Latin hypercube sample of the fitted parameters for one or more variants of the scenario and
 compares the runs with the observed data; `make_test_data.py` writes made-up input files to try it without the
 real ones.
 
-`analyze_population.py` plots the population file to check its plausibility.
+`analyze_population.py` compares the population file with official statistics of 2022.
 
 ## Files
 
@@ -38,7 +38,7 @@ real ones.
 | `halle_model.h` / `halle_model.cpp` | `make_model` (builds the model) and `run_once` (builds, simulates, logs the daily outputs) |
 | `halle_run.cpp` | Command line tool for a single run, used by `scan.py` |
 | `prepare_observed_data.py` | Real deaths, admissions, ICU and reported cases for Halle in the model's channels |
-| `analyze_population.py` | Summary and plots of the population file |
+| `analyze_population.py` | Comparison of the population file with official statistics, and plots |
 | `pycode/.../bindings/models/abm_pais.cpp` | pybind11 module `_simulation_halle_abm`, compiles `halle_model.cpp` directly |
 
 ## Input data

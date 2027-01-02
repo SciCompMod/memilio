@@ -50,8 +50,12 @@ def write_population(path, n, rng):
     work = rng.choice(n, size=n, p=_sizes_to_shares(work_sizes, n))
     columns = [age, home, rng.integers(0, max(1, n // 1000), n), rng.integers(0, max(1, n // 300), n),
                rng.integers(0, 15, n), work]
-    np.savetxt(path, np.column_stack(columns), fmt='%d', delimiter=',', comments='',
-               header='age,home_id,school_id,event_id,shopping_id,work_id')
+    # Columns that only analyze_population.py reads, from their own generator so that the others do not change.
+    extra = np.random.default_rng(1)
+    outside = (age >= 3) & (age <= 6) & (extra.random(n) < 0.26)
+    viertel = np.where(outside, -99, extra.integers(1, 44, n))
+    np.savetxt(path, np.column_stack(columns + [np.arange(n), viertel]), fmt='%d', delimiter=',', comments='',
+               header='age,home_id,school_id,event_id,shopping_id,work_id,PersonID,Viertel')
 
 
 def _sizes_to_shares(sizes, n):
