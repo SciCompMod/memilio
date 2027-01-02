@@ -218,6 +218,11 @@ def check(df, sizes):
             ('Households with nobody older than 15', (households.oldest <= max(SCHOOL_AGE_INDICES)).sum()),
             ('Persons per home from outside, mean', outside.groupby('home_id').size().mean()),
             ('Districts (Viertel)', resident.Viertel.nunique())]
+    rows += [(f'Persons from outside aged {label}', count) for label, count in zip(AGE_LABELS, age_counts(outside))]
+    if 'PersonID' in df:
+        pairs = outside.merge(resident.drop_duplicates('PersonID'), on='PersonID')
+        rows += [('Persons from outside with the PersonID of a resident', len(pairs)),
+                 ('Of these, with the same age group', (pairs.age_x == pairs.age_y).sum())]
     for name, size in sizes.items():
         rows += [(f'{name}: locations', len(size)), (f'{name}: median size', size.median()),
                  (f'{name}: 95% quantile of the size', size.quantile(0.95)), (f'{name}: largest', size.max())]
