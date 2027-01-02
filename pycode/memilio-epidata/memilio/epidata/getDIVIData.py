@@ -74,9 +74,10 @@ def fetch_divi_data(
     """
     no_raw = conf_obj.no_raw
 
+    # RKI removed the data per county from the main branch on 2026-11-26, so the last version with them is used.
     url = "https://raw.githubusercontent.com/robert-koch-institut/" \
           "Intensivkapazitaeten_und_COVID-19-Intensivbettenbelegung_in_Deutschland/" \
-          "main/Intensivregister_Landkreise_Kapazitaeten.csv"
+          "2026-11-23/Intensivregister_Landkreise_Kapazitaeten.csv"
     path = os.path.join(directory + filename + ".json")
     df_raw = gd.get_file(path, url, read_data, param_dict={},
                          interactive=conf_obj.interactive)
